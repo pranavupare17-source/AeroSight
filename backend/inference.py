@@ -48,27 +48,42 @@ class AeroSightEngine:
         self.load_model(weights_path)
 
     def load_model(self, weights_path=None):
-        if weights_path and Path(weights_path).exists():
-            target_path = str(weights_path)
-            self.active_model_name = Path(weights_path).name
-        else:
-            best_pt = Path("P:/Projects/AeroSight/ml/weights/best.pt")
-            if best_pt.exists():
-                target_path = str(best_pt)
-                self.active_model_name = "best.pt"
+        root_dir = Path("P:/Projects/AeroSight")
+        default_obb = root_dir / "yolov8n-obb.pt"
+        best_pt = root_dir / "ml" / "weights" / "best.pt"
+
+        if weights_path:
+            candidates = [
+                Path(weights_path),
+                root_dir / weights_path,
+                root_dir / "ml" / "weights" / weights_path,
+            ]
+            resolved = next((p for p in candidates if p.exists()), None)
+            if resolved is not None:
+                target_path = str(resolved)
+                self.active_model_name = resolved.name
             else:
-                target_path = "yolov8n-obb.pt"
-                self.active_model_name = "yolov8n-obb.pt"
-        
+                target_path = str(weights_path)
+                self.active_model_name = Path(weights_path).name
+        elif default_obb.exists():
+            target_path = str(default_obb)
+            self.active_model_name = "yolov8n-obb.pt"
+        elif best_pt.exists():
+            target_path = str(best_pt)
+            self.active_model_name = "best.pt"
+        else:
+            target_path = "yolov8n-obb.pt"
+            self.active_model_name = "yolov8n-obb.pt"
+
         self.active_weights_path = target_path
         print(f"Loading YOLO-OBB model from: {target_path} on {self.device}")
         self.model = YOLO(target_path)
         return self.active_model_name
 
-    def rotated_polygon_nms(self, detections, iou_threshold=0.35):
+    def rotated_polygon_nms(self, detections, iou_threshold=0.45, ios_threshold=0.55):
         if not detections:
             return []
-        
+
         # Sort by confidence descending
         dets = sorted(detections, key=lambda x: x["confidence"], reverse=True)
         keep = []
@@ -92,33 +107,38 @@ class AeroSightEngine:
                 continue
             keep.append(dets[i])
             poly_i = shapely_polys[i]
-            if poly_i is None or poly_i.is_empty:
+            if poly_i is None or poly_i.is_empty or poly_i.area <= 0:
                 continue
 
             for j in range(i + 1, len(dets)):
                 if suppressed[j]:
                     continue
-                # Only suppress same class
-                if dets[i]["class"] != dets[j]["class"]:
-                    continue
 
                 poly_j = shapely_polys[j]
-                if poly_j is None or poly_j.is_empty:
+                if poly_j is None or poly_j.is_empty or poly_j.area <= 0:
                     continue
 
                 try:
                     inter_area = poly_i.intersection(poly_j).area
-                    if inter_area > 0:
-                        union_area = poly_i.union(poly_j).area
-                        iou = inter_area / union_area if union_area > 0 else 0
-                        if iou > iou_threshold:
+                    if inter_area <= 0:
+                        continue
+                    union_area = poly_i.union(poly_j).area
+                    iou = inter_area / union_area if union_area > 0 else 0.0
+                    ios = inter_area / min(poly_i.area, poly_j.area)
+
+                    if dets[i]["class"] == dets[j]["class"]:
+                        if iou > iou_threshold or ios > ios_threshold:
+                            suppressed[j] = True
+                    else:
+                        # Cross-class duplicate suppression (prevents double-labeling same object)
+                        if iou > 0.65 or ios > 0.80:
                             suppressed[j] = True
                 except Exception:
                     pass
 
         return keep
 
-    def detect(self, img_input, conf=0.25, iou=0.45, class_filter=None, tile_size=1024, overlap=200):
+    def detect(self, img_input, conf=0.52, iou=0.45, class_filter=None, tile_size=1024, overlap=256):
         start_time = time.time()
 
         # Handle PIL Image or numpy array
@@ -136,13 +156,14 @@ class AeroSightEngine:
         img_h, img_w = bgr_img.shape[:2]
         all_detections = []
 
-        # Determine tiling strategy
-        if img_w <= 1280 and img_h <= 1280:
-            # Single image inference
-            results = self.model(bgr_img, conf=conf, iou=iou, device=self.device, verbose=False)
+        # Determine tiling strategy: single pass up to 1536px to avoid unnecessary border slicing
+        if img_w <= 1536 and img_h <= 1536:
+            target_sz = max(1024, min(1536, ((max(img_w, img_h) + 31) // 32) * 32))
+            results = self.model(bgr_img, imgsz=target_sz, conf=conf, iou=iou, device=self.device, verbose=False)
             all_detections = self._extract_detections(results[0], offset_x=0, offset_y=0)
+            all_detections = self.rotated_polygon_nms(all_detections, iou_threshold=iou)
         else:
-            # Tiled inference with overlap
+            # Tiled inference with generous 256px overlap and internal-border fragment suppression
             stride = tile_size - overlap
             x_steps = list(range(0, max(1, img_w - tile_size + stride), stride))
             y_steps = list(range(0, max(1, img_h - tile_size + stride), stride))
@@ -153,32 +174,38 @@ class AeroSightEngine:
                 y_steps.append(img_h - tile_size)
 
             tiles = []
-            offsets = []
+            meta = []
             for y in y_steps:
                 for x in x_steps:
                     x2 = min(x + tile_size, img_w)
                     y2 = min(y + tile_size, img_h)
                     tile = bgr_img[y:y2, x:x2]
-                    # Pad if needed to 1024
                     th, tw = tile.shape[:2]
                     if th < tile_size or tw < tile_size:
                         padded = np.zeros((tile_size, tile_size, 3), dtype=np.uint8)
                         padded[:th, :tw] = tile
                         tile = padded
                     tiles.append(tile)
-                    offsets.append((x, y))
+                    meta.append((x, y, x2, y2, tw, th))
 
             # Batch run tiles
             batch_size = 4
+            margin = 8
             for idx in range(0, len(tiles), batch_size):
                 batch_tiles = tiles[idx:idx + batch_size]
-                batch_offsets = offsets[idx:idx + batch_size]
-                results = self.model(batch_tiles, conf=conf, iou=iou, device=self.device, verbose=False)
-                for res, (ox, oy) in zip(results, batch_offsets):
+                batch_meta = meta[idx:idx + batch_size]
+                results = self.model(batch_tiles, imgsz=tile_size, conf=conf, iou=iou, device=self.device, verbose=False)
+                for res, (ox, oy, x2, y2, tw, th) in zip(results, batch_meta):
                     dets = self._extract_detections(res, offset_x=ox, offset_y=oy)
-                    all_detections.extend(dets)
+                    for d in dets:
+                        # Discard boxes clipped by internal tile edges (adjacent overlapping tile sees them whole)
+                        xs_local = [pt[0] - ox for pt in d["polygon"]]
+                        ys_local = [pt[1] - oy for pt in d["polygon"]]
+                        if (ox > 0 and min(xs_local) < margin) or (x2 < img_w and max(xs_local) > tw - margin) or (oy > 0 and min(ys_local) < margin) or (y2 < img_h and max(ys_local) > th - margin):
+                            continue
+                        all_detections.append(d)
 
-            # Apply rotated polygon NMS across tile boundaries
+            # Apply rotated polygon + IoS NMS across tile boundaries
             all_detections = self.rotated_polygon_nms(all_detections, iou_threshold=iou)
 
         # Filter classes if requested
@@ -227,7 +254,7 @@ class AeroSightEngine:
             cls_tensor = obb.cls.cpu().numpy()
             
             for poly, conf_val, cls_idx in zip(poly_tensor, conf_tensor, cls_tensor):
-                class_name = names.get(int(cls_idx), str(int(cls_idx)))
+                class_name = names.get(int(cls_idx), str(int(cls_idx))).replace(" ", "-")
                 # Offset coordinates
                 shifted_poly = []
                 for pt in poly:

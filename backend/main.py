@@ -1,6 +1,7 @@
 import os
 import sys
 import json
+import time
 import shutil
 from pathlib import Path
 from typing import List, Optional
@@ -11,6 +12,7 @@ from fastapi.responses import JSONResponse, FileResponse
 from PIL import Image
 import pandas as pd
 import io
+import cv2
 
 # Local modules
 sys.path.insert(0, str(Path(__file__).parent))
@@ -36,25 +38,36 @@ app.add_middleware(
 STATIC_DIR = Path("P:/Projects/AeroSight/backend/static")
 STATIC_RUNS_DIR = STATIC_DIR / "runs"
 SAMPLES_DIR = Path("P:/Projects/AeroSight/backend/samples")
+DEMO_DIR = Path("P:/Projects/AeroSight/frontend/public/demo")
 STATIC_RUNS_DIR.mkdir(parents=True, exist_ok=True)
 SAMPLES_DIR.mkdir(parents=True, exist_ok=True)
 
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+if DEMO_DIR.exists():
+    app.mount("/demo", StaticFiles(directory=str(DEMO_DIR)), name="demo")
 
 def prepare_samples():
-    """Ensure sample images exist in backend/samples for instant live demo."""
-    val_img_dir = Path("P:/Projects/AeroSight/DOTAv1/DOTAv1/images/val")
-    if not val_img_dir.exists():
-        return
-    
-    sample_candidates = ["P0003.jpg", "P0004.jpg", "P0007.jpg", "P0019.jpg", "P0027.jpg", "P0053.jpg", "P0060.jpg"]
-    for sc in sample_candidates:
-        src = val_img_dir / sc
-        dst = SAMPLES_DIR / sc
-        if src.exists() and not dst.exists():
-            shutil.copy2(src, dst)
+    """Ensure validation sample images exist in backend/samples for instant live demo."""
+    val_dirs = [
+        Path("P:/Projects/AeroSight/DOTAv1/DOTAv1/images/val"),
+        Path("P:/Projects/AeroSight/DOTAv1_smoke/images/val"),
+    ]
+    for val_img_dir in val_dirs:
+        if not val_img_dir.exists():
+            continue
+        for src in val_img_dir.glob("*.jpg"):
+            dst = SAMPLES_DIR / src.name
+            if not dst.exists():
+                shutil.copy2(src, dst)
 
 prepare_samples()
+
+@app.get("/")
+def serve_frontend():
+    index_path = Path("P:/Projects/AeroSight/frontend/index.html")
+    if index_path.exists():
+        return FileResponse(str(index_path))
+    return {"status": "online", "docs": "/docs"}
 
 @app.get("/api/health")
 def health():
@@ -68,7 +81,7 @@ def health():
 async def detect_objects(
     file: Optional[UploadFile] = File(None),
     sample_filename: Optional[str] = Form(None),
-    conf: float = Form(0.25),
+    conf: float = Form(0.52),
     iou: float = Form(0.45),
     classes: Optional[str] = Form(None) # Comma-separated list
 ):
@@ -82,9 +95,11 @@ async def detect_objects(
         elif sample_filename:
             sample_path = SAMPLES_DIR / sample_filename
             if not sample_path.exists():
-                val_path = Path("P:/Projects/AeroSight/DOTAv1/DOTAv1/images/val") / sample_filename
-                if val_path.exists():
-                    sample_path = val_path
+                for vd in [Path("P:/Projects/AeroSight/DOTAv1/DOTAv1/images/val"), Path("P:/Projects/AeroSight/DOTAv1_smoke/images/val")]:
+                    val_path = vd / sample_filename
+                    if val_path.exists():
+                        sample_path = val_path
+                        break
             if not sample_path.exists():
                 raise HTTPException(status_code=404, detail="Sample image not found")
             filename = sample_filename
@@ -100,7 +115,6 @@ async def detect_objects(
         # Save annotated image for persistent history
         run_img_name = f"run_{int(time.time()*1000)}_{filename}"
         run_img_path = STATIC_RUNS_DIR / run_img_name
-        import cv2
         cv2.imwrite(str(run_img_path), result["annotated_image_bgr"])
         annotated_url = f"/static/runs/{run_img_name}"
 
@@ -281,25 +295,26 @@ def get_models():
     weights_dir = Path("P:/Projects/AeroSight/ml/weights")
     models = []
     
-    # 1. Custom best.pt
+    # 1. Recommended full DOTA pretrained YOLOv8n-OBB
+    models.append({
+        "name": "yolov8n-obb.pt",
+        "type": "YOLOv8 Nano OBB (DOTA v1.0 Full Weights — Recommended)",
+        "path": "yolov8n-obb.pt",
+        "size_mb": 6.8,
+        "is_active": engine.active_model_name == "yolov8n-obb.pt"
+    })
+
+    # 2. Custom smoke-trained best.pt
     best_pt = weights_dir / "best.pt"
     if best_pt.exists():
         models.append({
             "name": "best.pt",
-            "type": "Custom Trained YOLO-OBB",
+            "type": "Custom Smoke-Trained YOLO-OBB",
             "path": str(best_pt),
             "size_mb": round(best_pt.stat().st_size / (1024 * 1024), 2),
             "is_active": engine.active_model_name == "best.pt"
         })
 
-    # 2. Pretrained fallbacks
-    models.append({
-        "name": "yolov8n-obb.pt",
-        "type": "Ultralytics YOLOv8 Nano OBB (DOTA Pretrained)",
-        "path": "yolov8n-obb.pt",
-        "size_mb": 6.8,
-        "is_active": engine.active_model_name == "yolov8n-obb.pt"
-    })
     models.append({
         "name": "yolov8s-obb.pt",
         "type": "Ultralytics YOLOv8 Small OBB (DOTA Pretrained)",
@@ -339,11 +354,15 @@ def list_samples():
 def get_sample_file(filename: str):
     p = SAMPLES_DIR / filename
     if not p.exists():
-        p = Path("P:/Projects/AeroSight/DOTAv1/DOTAv1/images/val") / filename
+        for vd in [Path("P:/Projects/AeroSight/DOTAv1/DOTAv1/images/val"), Path("P:/Projects/AeroSight/DOTAv1_smoke/images/val")]:
+            cand = vd / filename
+            if cand.exists():
+                p = cand
+                break
     if not p.exists():
         raise HTTPException(status_code=404, detail="Sample not found")
     return FileResponse(str(p))
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=False)
+    uvicorn.run("main:app", host="0.0.0.0", port=8088, reload=False)
