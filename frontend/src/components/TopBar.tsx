@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Search, Bell, ChevronDown, ShieldAlert, AlertTriangle, Info, X } from 'lucide-react';
 import type { SystemAlert } from '../types';
 
@@ -16,6 +16,22 @@ export const TopBar: React.FC<TopBarProps> = ({
   onNavigateTab
 }) => {
   const [showNotifications, setShowNotifications] = useState(false);
+  const notificationRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (notificationRef.current && !notificationRef.current.contains(event.target as Node)) {
+        setShowNotifications(false);
+      }
+    };
+
+    if (showNotifications) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [showNotifications]);
 
   const getSeverityBadge = (sev: string) => {
     switch (sev) {
@@ -40,7 +56,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   };
 
   return (
-    <header className="h-16 px-8 flex items-center justify-between border-b border-white/[0.06] bg-[#12131a]/80 backdrop-blur-md rounded-t-[32px] select-none text-zinc-100">
+    <header className="relative z-50 h-16 px-8 flex items-center justify-between border-b border-white/[0.06] bg-[#12131a] rounded-t-[32px] select-none text-zinc-100">
       {/* User profile dropdown on left */}
       <div className="flex items-center gap-3 cursor-pointer group">
         <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-indigo-500 to-purple-600 text-white flex items-center justify-center font-bold text-xs ring-2 ring-white/10 shadow-md">
@@ -68,7 +84,7 @@ export const TopBar: React.FC<TopBarProps> = ({
       </div>
 
       {/* Right icons: Notification bell with badge count */}
-      <div className="relative flex items-center gap-3">
+      <div className="relative flex items-center gap-3" ref={notificationRef}>
         <button
           onClick={() => setShowNotifications(!showNotifications)}
           className="relative w-9 h-9 rounded-full bg-[#181924] hover:bg-zinc-800 flex items-center justify-center text-zinc-300 transition-colors border border-white/[0.08]"
@@ -84,7 +100,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 
         {/* Notifications Dropdown Modal */}
         {showNotifications && (
-          <div className="absolute right-0 top-12 w-88 bg-[#181922] rounded-3xl shadow-2xl border border-white/[0.1] p-4 z-50 animate-in fade-in slide-in-from-top-2 duration-150 text-zinc-100">
+          <div className="absolute right-0 top-12 w-96 bg-[#14151e] rounded-3xl shadow-[0_25px_60px_-10px_rgba(0,0,0,0.95)] border border-white/[0.15] p-4 z-50 animate-in fade-in slide-in-from-top-2 duration-150 text-zinc-100">
             <div className="flex items-center justify-between pb-3 border-b border-white/[0.06]">
               <div className="flex items-center gap-2">
                 <span className="font-bold text-xs text-white">Surveillance Alerts</span>

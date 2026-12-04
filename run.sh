@@ -10,9 +10,9 @@ echo ""
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # Start FastAPI backend
-echo "[*] Starting FastAPI Backend on http://127.0.0.1:8000 ..."
+echo "[*] Starting FastAPI Backend on http://127.0.0.1:8088 ..."
 cd "$SCRIPT_DIR/backend"
-python3 -m uvicorn main:app --host 127.0.0.1 --port 8000 &
+python3 -m uvicorn main:app --host 127.0.0.1 --port 8088 &
 BACKEND_PID=$!
 
 # Start Frontend
@@ -27,7 +27,7 @@ echo ""
 echo "====================================================================="
 echo " AeroSight System is Online!"
 echo " - Frontend Dashboard: http://localhost:5173"
-echo " - Backend API & Docs: http://localhost:8000/docs"
+echo " - Backend API & Docs: http://localhost:8088/docs"
 echo "====================================================================="
 echo ""
 

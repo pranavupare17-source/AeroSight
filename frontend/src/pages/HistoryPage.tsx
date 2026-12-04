@@ -98,8 +98,16 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({ runs }) => {
                         <img
                           src={r.annotated_image_path}
                           alt="Thumbnail"
-                          className="w-10 h-10 object-cover rounded-lg border border-white/[0.1] cursor-pointer hover:opacity-80 transition-opacity"
+                          className="w-10 h-10 object-cover rounded-lg border border-white/[0.1] cursor-pointer hover:opacity-80 transition-opacity bg-zinc-900"
                           onClick={() => setSelectedRun(r)}
+                          onError={(e) => {
+                            const target = e.target as HTMLImageElement;
+                            if (!target.src.includes('run_init_')) {
+                              target.src = `/static/runs/run_init_${r.filename}`;
+                            } else {
+                              target.src = `/api/samples/${r.filename}`;
+                            }
+                          }}
                         />
                       ) : (
                         <div className="w-10 h-10 rounded-lg bg-black/40 flex items-center justify-center text-zinc-600">
@@ -177,7 +185,15 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({ runs }) => {
                 <img
                   src={selectedRun.annotated_image_path}
                   alt="Annotated Run"
-                  className="max-h-[380px] w-auto object-contain rounded-xl shadow-2xl"
+                  className="max-h-[380px] w-auto object-contain rounded-xl shadow-2xl bg-zinc-900"
+                  onError={(e) => {
+                    const target = e.target as HTMLImageElement;
+                    if (!target.src.includes('run_init_')) {
+                      target.src = `/static/runs/run_init_${selectedRun.filename}`;
+                    } else {
+                      target.src = `/api/samples/${selectedRun.filename}`;
+                    }
+                  }}
                 />
               </div>
             )}

@@ -1,17 +1,4581 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>AeroSight | Aerial Object Detection & Surveillance Dashboard</title>
-    <meta name="description" content="Aerial object detection and surveillance dashboard using YOLO oriented bounding boxes (OBB) trained on the DOTA dataset." />
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%234f46e5'><path d='M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5'/></svg>" />
-  </head>
-  <body class="bg-[#eef2ef] antialiased overflow-hidden">
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AeroSight — Aerial Intelligence &amp; OBB Detection Studio</title>
+  <meta name="description" content="AeroSight is an independent aerial surveillance and object detection platform powered by YOLO Oriented Bounding Boxes (OBB) trained on DOTA v1.0 — bold ideas, shipped with quiet precision." />
+  <meta name="theme-color" content="#0a0a0a" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='12' fill='%230a0a0a'/%3E%3Cg fill='none' stroke='%23cf8047' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='12' y='12' width='24' height='24' rx='4' transform='rotate(24 24 24)'/%3E%3Ccircle cx='24' cy='24' r='3.8' fill='%23cf8047' stroke='none'/%3E%3Cpath d='M24 5v5M24 38v5M5 24h5M38 24h5'/%3E%3C/g%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --background: #0a0a0a;
+      --foreground: #f5f5f3;
+      --ink: #141417;
+      --muted: #9a9aa2;
+      --subtle: #66666e;
+      --line: rgba(255, 255, 255, 0.11);
+      --surface: #18181c;
+      --surface-2: #24242a;
+      --accent: #cf8047;
+      --accent-from: #cf8047;
+      --accent-to: #97501f;
+      --hero-from: #141417;
+      --hero-to: #0a0a0a;
+      --radius-pill: 9999px;
+      --radius-card: 2rem;
+      --radius-card-sm: 1.25rem;
+      --radius-control: 0.875rem;
+      --text-watermark: 13rem;
+      --container-shell: 88rem;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { font-size: 16px; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+    @media (max-width: 1920px) { html { font-size: 0.833333vw; } }
+    @media (max-width: 1440px) { html { font-size: 1.111111vw; } }
+    @media (max-width: 1024px) { html { font-size: 1.5625vw; } }
+    @media (max-width: 640px)  { html { font-size: 4.444444vw; } }
+
+    body {
+      background: var(--background);
+      color: var(--foreground);
+      font-family: 'Onest', sans-serif;
+      overflow-x: hidden;
+    }
+    a { color: inherit; text-decoration: none; }
+    button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; }
+    input, textarea, select { font: inherit; color: inherit; }
+    ul { list-style: none; }
+    img { display: block; max-width: 100%; }
+
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+    }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+
+    /* Skip Link */
+    .skip-link {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+    }
+    .skip-link:focus {
+      position: fixed; left: 1rem; top: 1rem; z-index: 60;
+      width: auto; height: auto; margin: 0; clip: auto; overflow: visible;
+      border-radius: var(--radius-control); background: var(--ink);
+      padding: 0.5rem 1rem; font-size: 0.875rem; color: #fff;
+    }
+
+    /* Layout Shell */
+    .shell {
+      max-width: var(--container-shell);
+      margin-inline: auto;
+      padding-inline: 1.25rem;
+    }
+    @media (min-width: 640px) {
+      .shell { padding-inline: 2rem; }
+    }
+
+    /* Inline SVG helper */
+    .icon {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      flex-shrink: 0;
+      vertical-align: middle;
+    }
+
+    /* Shared Components */
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: rgba(245, 245, 243, 0.72);
+    }
+    .eyebrow-dot {
+      width: 0.375rem;
+      height: 0.375rem;
+      border-radius: 9999px;
+      background: rgba(245, 245, 243, 0.55);
+      flex-shrink: 0;
+    }
+    .eyebrow--light { color: rgba(255, 255, 255, 0.75); }
+    .eyebrow--light .eyebrow-dot { background: rgba(255, 255, 255, 0.65); }
+    .eyebrow--pill {
+      border: 1px solid var(--line);
+      border-radius: var(--radius-pill);
+      padding: 0.375rem 1rem;
+    }
+
+    .pill-btn-wrap {
+      display: inline-block;
+      will-change: transform;
+    }
+    .pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.75rem;
+      border-radius: var(--radius-pill);
+      font-size: 0.875rem;
+      font-weight: 500;
+      padding: 0.875rem 1.75rem;
+      transition: background-color 0.25s ease, border-color 0.25s ease, opacity 0.25s ease;
+    }
+    .pill-btn--arrow {
+      padding: 0.375rem 0.375rem 0.375rem 1.5rem;
+    }
+    .pill-btn--dark { background: #f5f5f3; color: #0a0a0a; }
+    .pill-btn--light { background: #f5f5f3; color: #0a0a0a; }
+    .pill-btn--outline {
+      border: 1px solid var(--line);
+      background: rgba(24, 24, 28, 0.72);
+      backdrop-filter: blur(8px);
+      color: var(--foreground);
+    }
+    .pill-btn--accent {
+      background: linear-gradient(135deg, var(--accent-from), var(--accent-to));
+      color: #fff;
+    }
+    .pill-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .pill-btn__badge {
+      width: 2.25rem;
+      height: 2.25rem;
+      display: grid;
+      place-items: center;
+      border-radius: 9999px;
+      font-size: 1rem;
+      background: #0a0a0a;
+      color: #fff;
+      flex-shrink: 0;
+    }
+    .pill-btn--dark .pill-btn__badge {
+      background: #0a0a0a;
+      color: #fff;
+    }
+    .pill-btn__icon {
+      display: grid;
+      place-items: center;
+      will-change: transform;
+    }
+
+    .tag-chip {
+      display: inline-flex;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: #fff;
+      border-radius: var(--radius-pill);
+      padding: 0.5rem 1rem;
+      font-size: 0.875rem;
+    }
+
+    /* Text & Block Reveals */
+    .line-clip {
+      display: block;
+      overflow: hidden;
+    }
+    .line-inner {
+      display: block;
+      transform: translateY(105%);
+      opacity: 0;
+      transition: transform 900ms cubic-bezier(0.215, 0.61, 0.355, 1),
+                  opacity 900ms cubic-bezier(0.215, 0.61, 0.355, 1);
+      will-change: transform, opacity;
+    }
+    .is-revealed .line-inner,
+    .line-clip.is-revealed .line-inner {
+      transform: translateY(0%);
+      opacity: 1;
+    }
+
+    .word-inner {
+      display: inline-block;
+      transform: translateY(24px);
+      opacity: 0;
+      transition: transform 700ms cubic-bezier(0.165, 0.84, 0.44, 1),
+                  opacity 700ms cubic-bezier(0.165, 0.84, 0.44, 1);
+      will-change: transform, opacity;
+    }
+    .is-revealed .word-inner {
+      transform: translateY(0px);
+      opacity: 1;
+    }
+
+    .reveal-item {
+      opacity: 0;
+      will-change: transform, opacity;
+    }
+
+    /* ============================================================
+       1. PAGE LOADER
+       ============================================================ */
+    .page-loader {
+      position: fixed;
+      inset: 0;
+      z-index: 120;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2rem;
+      background: var(--ink);
+      color: #fff;
+      border-radius: 0 0 var(--radius-card) var(--radius-card);
+      will-change: transform;
+    }
+    .loader-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1.25rem;
+      text-align: center;
+      will-change: transform, opacity;
+    }
+    .loader-brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      font-weight: 600;
+      font-size: 1.5rem;
+      letter-spacing: -0.02em;
+    }
+    @media (min-width: 640px) {
+      .loader-brand { font-size: 1.875rem; }
+    }
+    .loader-brand .icon {
+      font-size: 1.875rem;
+      color: var(--accent-from);
+    }
+    .loader-tagline {
+      max-width: 24ch;
+      font-size: 0.875rem;
+      line-height: 1.5;
+      color: rgba(255, 255, 255, 0.55);
+    }
+    .loader-progress {
+      width: min(22rem, 72vw);
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      will-change: transform, opacity;
+    }
+    .loader-track {
+      height: 1px;
+      width: 100%;
+      background: rgba(255, 255, 255, 0.15);
+      overflow: hidden;
+    }
+    .loader-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent-from);
+      transition: width 0.1s ease-out;
+    }
+    .loader-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: rgba(255, 255, 255, 0.45);
+    }
+    .loader-count {
+      font-variant-numeric: tabular-nums;
+      color: rgba(255, 255, 255, 0.8);
+    }
+
+    /* ============================================================
+       2. HEADER
+       ============================================================ */
+    .site-header {
+      position: absolute;
+      inset-inline: 0;
+      top: 0;
+      z-index: 50;
+      opacity: 0;
+      transform: translateY(-14px);
+      will-change: transform, opacity;
+    }
+    .header-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1.5rem;
+      padding-block: 1.25rem;
+    }
+    @media (min-width: 640px) {
+      .header-inner { padding-block: 1.5rem; }
+    }
+    .brand-btn {
+      display: inline-flex;
+      align-items: center;
+    }
+    .brand-btn__inner {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 1.125rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      will-change: transform;
+    }
+    .brand-btn__inner .icon {
+      font-size: 1.25rem;
+      color: var(--accent);
+    }
+    .header-nav {
+      display: none;
+    }
+    @media (min-width: 1024px) {
+      .header-nav { display: flex; }
+    }
+    .header-nav ul {
+      display: flex;
+      align-items: center;
+      gap: 2rem;
+      font-size: 0.875rem;
+      font-weight: 500;
+    }
+    .header-nav-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      opacity: 0.8;
+      will-change: transform, opacity;
+    }
+    .header-nav-link[aria-current="page"] { opacity: 1; }
+    .header-nav-caret {
+      font-size: 0.75rem;
+      opacity: 0.6;
+    }
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 0.625rem;
+    }
+    .clock-chip {
+      display: none;
+      align-items: center;
+      gap: 0.75rem;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(20, 20, 23, 0.72);
+      backdrop-filter: blur(10px);
+      border-radius: var(--radius-control);
+      padding: 0.5rem 0.75rem;
+      font-size: 0.75rem;
+      color: rgba(245, 245, 243, 0.75);
+    }
+    @media (min-width: 768px) {
+      .clock-chip { display: flex; }
+    }
+    .clock-chip__label { color: rgba(245, 245, 243, 0.48); }
+    .clock-chip__time {
+      min-width: 3.5rem;
+      font-variant-numeric: tabular-nums;
+      font-weight: 500;
+      color: var(--foreground);
+    }
+    .clock-chip__sep { color: rgba(245, 245, 243, 0.3); }
+    .clock-chip__date { font-weight: 500; }
+
+    .menu-btn {
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(20, 20, 23, 0.72);
+      backdrop-filter: blur(10px);
+      border-radius: var(--radius-control);
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+    .menu-btn:hover { background: rgba(36, 36, 42, 0.9); border-color: rgba(255, 255, 255, 0.28); }
+    .menu-btn__inner {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.5rem 1rem;
+      font-size: 0.75rem;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      will-change: transform;
+    }
+    .menu-btn__inner .icon { font-size: 0.875rem; }
+    .menu-btn__text { display: none; }
+    @media (min-width: 640px) {
+      .menu-btn__text { display: inline; }
+    }
+
+    /* ============================================================
+       3. HERO (#home) + LIQUID REVEAL
+       ============================================================ */
+    .hero {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      border-radius: 0 0 var(--radius-card) var(--radius-card);
+      background: var(--hero-to);
+    }
+    .liquid-stage {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      background: var(--hero-to);
+    }
+    .liquid-stage__base {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      filter: brightness(0.76) contrast(1.04) saturate(0.85);
+    }
+    .liquid-stage__wash {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(125deg, rgba(10, 10, 12, 0.72) 0%, rgba(10, 10, 12, 0.34) 55%, rgba(10, 10, 12, 0.62) 100%);
+      pointer-events: none;
+    }
+    .liquid-stage__canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .hero-vignette {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background: linear-gradient(to bottom, rgba(10, 10, 10, 0.55), transparent 36%, rgba(10, 10, 10, 0.72));
+    }
+    .hero-watermark {
+      position: absolute;
+      inset-inline: 0;
+      bottom: 6.5rem;
+      z-index: 1;
+      text-align: center;
+      pointer-events: none;
+      user-select: none;
+      font-weight: 700;
+      line-height: 1;
+      font-size: var(--text-watermark);
+      letter-spacing: -0.04em;
+      color: rgba(255, 255, 255, 0.035);
+      opacity: 0;
+      will-change: transform, opacity;
+    }
+    .hero-grid {
+      position: relative;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      gap: 2rem;
+      padding-top: 7rem;
+      padding-bottom: 5rem;
+    }
+    @media (min-width: 1024px) {
+      .hero-grid {
+        display: grid;
+        min-height: 100lvh;
+        grid-template-columns: repeat(12, 1fr);
+        align-content: center;
+        gap: 2.5rem;
+        padding-top: 9rem;
+        padding-bottom: 7rem;
+      }
+    }
+    .hero-left {
+      display: flex;
+      flex-direction: column;
+      gap: 1.75rem;
+    }
+    @media (min-width: 1024px) {
+      .hero-left { grid-column: span 7; }
+    }
+    .hero-h1 {
+      max-width: 18ch;
+      font-size: 2.25rem;
+      font-weight: 600;
+      line-height: 0.98;
+      letter-spacing: -0.02em;
+    }
+    @media (min-width: 640px) { .hero-h1 { font-size: 3rem; } }
+    @media (min-width: 768px) { .hero-h1 { font-size: 3.75rem; } }
+
+    .hero-rating {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .hero-stars {
+      display: inline-flex;
+      gap: 0.15rem;
+      color: var(--accent);
+      font-size: 1rem;
+    }
+    .hero-rating__text {
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: rgba(245, 245, 243, 0.78);
+    }
+    .hero-ctas {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .hero-hint {
+      font-size: 0.75rem;
+      color: rgba(245, 245, 243, 0.58);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+    .hero-hint-dot {
+      width: 0.45rem;
+      height: 0.45rem;
+      border-radius: 9999px;
+      background: var(--accent);
+      display: inline-block;
+    }
+
+    .hero-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2rem;
+    }
+    @media (min-width: 1024px) {
+      .hero-right {
+        grid-column: span 5;
+        align-items: flex-end;
+        justify-content: center;
+      }
+    }
+    .hero-card {
+      width: 100%;
+      max-width: 24rem;
+      border-radius: var(--radius-card-sm);
+      background: rgba(20, 20, 24, 0.78);
+      padding: 0.5rem;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(14px);
+    }
+    @media (min-width: 1024px) {
+      .hero-card { width: 19rem; }
+    }
+    .hero-card__row {
+      display: flex;
+      gap: 0.5rem;
+      cursor: pointer;
+      border-radius: var(--radius-control);
+    }
+    .hero-card__tile {
+      aspect-ratio: 1;
+      width: 6rem;
+      display: grid;
+      place-items: center;
+      border-radius: var(--radius-control);
+      background: #0a0a0a;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 1.875rem;
+      color: #fff;
+      flex-shrink: 0;
+    }
+    .hero-card__tile .icon { color: var(--accent-from); }
+    .hero-card__panel {
+      flex: 1;
+      border-radius: var(--radius-control);
+      background: rgba(32, 32, 38, 0.85);
+      padding: 0.75rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-width: 0;
+    }
+    .hero-card__slot {
+      position: relative;
+      min-height: 3.25rem;
+      overflow: hidden;
+    }
+    .hero-card__slide {
+      will-change: transform, opacity;
+    }
+    .hero-card__caption {
+      font-size: 0.65rem;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: rgba(245, 245, 243, 0.48);
+    }
+    .hero-card__title {
+      max-width: 10rem;
+      font-size: 0.875rem;
+      font-weight: 500;
+      line-height: 1.35;
+      margin-top: 0.15rem;
+      color: var(--foreground);
+    }
+    .hero-card__controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 0.5rem;
+    }
+    .hero-card__dots {
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+    }
+    .hero-card__dot {
+      height: 0.25rem;
+      width: 0.375rem;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.22);
+      transition: all 0.3s ease;
+    }
+    .hero-card__dot.is-active {
+      width: 1rem;
+      background: var(--accent-from);
+    }
+    .hero-card__nav {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+    .hero-card__btn {
+      width: 1.75rem;
+      height: 1.75rem;
+      display: grid;
+      place-items: center;
+      border-radius: 9999px;
+      background: #141417;
+      color: rgba(245, 245, 243, 0.78);
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14);
+      font-size: 0.85rem;
+      transition: color 0.2s ease, transform 0.2s ease;
+    }
+    .hero-card__btn:hover { color: #fff; }
+
+    .partners {
+      width: 100%;
+      max-width: 24rem;
+    }
+    @media (min-width: 1024px) {
+      .partners { width: 19rem; }
+    }
+    .partners__label {
+      margin-bottom: 0.75rem;
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: rgba(245, 245, 243, 0.55);
+      text-align: left;
+    }
+    @media (min-width: 1024px) {
+      .partners__label { text-align: right; }
+    }
+    .partners__grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      column-gap: 1rem;
+      row-gap: 0.75rem;
+    }
+    .partner-item {
+      display: flex;
+      align-items: center;
+      gap: 0.375rem;
+      font-size: 0.75rem;
+      color: rgba(245, 245, 243, 0.78);
+      opacity: 0.78;
+      white-space: nowrap;
+      will-change: transform, opacity;
+    }
+    .partner-item .icon {
+      font-size: 0.875rem;
+      color: rgba(245, 245, 243, 0.45);
+    }
+
+    .hero-footer {
+      position: relative;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+      padding-block: 1.25rem;
+      font-size: 0.75rem;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.025em;
+      color: rgba(245, 245, 243, 0.65);
+    }
+    .hero-footer__mid { display: none; }
+    @media (min-width: 640px) {
+      .hero-footer__mid { display: inline; }
+    }
+    .hero-footer__scroll {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    /* ============================================================
+       4. ABOUT (#about)
+       ============================================================ */
+    .about-section { background: var(--background); }
+    .about-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      align-items: center;
+      gap: 2.5rem;
+      padding-block: 4rem;
+    }
+    @media (min-width: 1024px) {
+      .about-grid {
+        grid-template-columns: 0.85fr 1.15fr;
+        padding-block: 5.5rem;
+      }
+    }
+    .about-globe-col {
+      position: relative;
+      min-height: 11rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    @media (min-width: 1024px) {
+      .about-globe-col { min-height: 15rem; }
+    }
+    .about-globe-bg {
+      position: absolute;
+      left: -1rem;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 11rem;
+      color: rgba(255, 255, 255, 0.035);
+      pointer-events: none;
+    }
+    @media (min-width: 640px) { .about-globe-bg { font-size: 13rem; } }
+    @media (min-width: 1024px) { .about-globe-bg { left: -1rem; font-size: 15rem; } }
+
+    .about-footnote {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      font-size: 0.875rem;
+      color: rgba(245, 245, 243, 0.7);
+      margin-top: auto;
+    }
+    .about-footnote .icon { font-size: 1.5rem; color: var(--foreground); }
+    .about-footnote span { max-width: 16rem; }
+
+    .about-statement {
+      display: flex;
+      flex-direction: column;
+      gap: 2.5rem;
+    }
+    .about-h2 {
+      font-size: 1.5rem;
+      font-weight: 500;
+      line-height: 1.35;
+      letter-spacing: -0.01em;
+    }
+    @media (min-width: 640px) { .about-h2 { font-size: 1.875rem; } }
+    .about-h2 .muted { color: var(--muted); }
+
+    .about-footer-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 1.5rem;
+      border-top: 1px solid var(--line);
+      padding-top: 1.5rem;
+    }
+    .about-social-label {
+      font-size: 0.875rem;
+      color: rgba(245, 245, 243, 0.45);
+      margin-bottom: 0.625rem;
+    }
+    .about-chips {
+      display: flex;
+      gap: 0.5rem;
+    }
+    .social-chip {
+      width: 2.25rem;
+      height: 2.25rem;
+      display: grid;
+      place-items: center;
+      border-radius: 9999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      color: rgba(245, 245, 243, 0.78);
+    }
+    .social-chip--accent {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .social-chip__inner {
+      display: grid;
+      place-items: center;
+      will-change: transform;
+    }
+
+    /* ============================================================
+       5. CREATE BAND ("Scan / Detect / -> / Compare")
+       ============================================================ */
+    .create-band { background: var(--background); }
+    .create-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      padding-block: 1.5rem 2.5rem;
+    }
+    @media (min-width: 640px) {
+      .create-list {
+        flex-direction: row;
+        gap: 0.875rem;
+      }
+    }
+    .create-item { flex: 1; }
+    .create-pill {
+      display: grid;
+      place-items: center;
+      height: 5rem;
+      border-radius: var(--radius-pill);
+      font-size: 1.375rem;
+      font-weight: 500;
+      letter-spacing: -0.02em;
+      will-change: transform;
+    }
+    @media (min-width: 640px) {
+      .create-pill { height: 6.5rem; font-size: 1.625rem; }
+    }
+    .create-pill--light { background: var(--ink); border: 1px solid var(--line); color: var(--foreground); }
+    .create-pill--accent {
+      background: rgba(177, 95, 44, 0.16);
+      border: 1px solid rgba(207, 128, 71, 0.38);
+      color: #e2955e;
+    }
+    .create-pill--dark {
+      background: var(--ink);
+      border: 1px solid var(--line);
+      color: var(--accent-from);
+      font-size: 1.5rem;
+    }
+    @media (min-width: 640px) { .create-pill--dark { font-size: 1.75rem; } }
+    .create-pill--ghost { background: rgba(20, 20, 23, 0.45); border: 1px solid rgba(255, 255, 255, 0.05); color: rgba(245, 245, 243, 0.38); }
+
+    /* ============================================================
+       6. LIVE AEROSIGHT DEMO STUDIO (#demo)
+       ============================================================ */
+    .demo-section {
+      background: var(--background);
+      padding-block: 4rem 5rem;
+    }
+    @media (min-width: 1024px) {
+      .demo-section { padding-block: 5rem 6rem; }
+    }
+    .demo-header {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+      margin-bottom: 2.5rem;
+    }
+    @media (min-width: 1024px) {
+      .demo-header {
+        flex-direction: row;
+        align-items: flex-end;
+        justify-content: space-between;
+      }
+    }
+    .demo-h2 {
+      margin-top: 1rem;
+      max-width: 18ch;
+      font-size: 2.25rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      line-height: 1.05;
+    }
+    @media (min-width: 640px) { .demo-h2 { font-size: 3rem; } }
+
+    .demo-header-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 1rem;
+    }
+    @media (min-width: 1024px) {
+      .demo-header-right { align-items: flex-end; }
+    }
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      border-radius: var(--radius-pill);
+      padding: 0.45rem 0.95rem;
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: rgba(245, 245, 243, 0.82);
+    }
+    .status-dot {
+      width: 0.5rem;
+      height: 0.5rem;
+      border-radius: 9999px;
+      background: #9ca3af;
+    }
+    .status-dot.is-online { background: #22c55e; }
+    .status-dot.is-offline { background: #ef4444; }
+
+    .demo-tabs {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 0.375rem;
+      padding: 0.375rem;
+      border-radius: var(--radius-pill);
+      background: var(--surface);
+      border: 1px solid var(--line);
+    }
+    .demo-tab {
+      border-radius: var(--radius-pill);
+      padding: 0.625rem 1.25rem;
+      font-size: 0.8125rem;
+      font-weight: 500;
+      color: rgba(245, 245, 243, 0.62);
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+    .demo-tab.is-active {
+      background: #f5f5f3;
+      color: #0a0a0a;
+    }
+
+    .demo-pane { display: none; }
+    .demo-pane.is-active { display: block; }
+
+    .demo-workspace-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1.5rem;
+      align-items: start;
+    }
+    @media (min-width: 1024px) {
+      .demo-workspace-grid {
+        grid-template-columns: 24rem 1fr;
+      }
+    }
+
+    /* Control Card (Dark #141417) */
+    .control-card {
+      background: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-card);
+      padding: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    .control-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: rgba(245, 245, 243, 0.52);
+    }
+    .control-label span.val {
+      font-variant-numeric: tabular-nums;
+      color: var(--foreground);
+      font-weight: 600;
+    }
+    .control-select {
+      width: 100%;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--foreground);
+      border-radius: var(--radius-control);
+      padding: 0.6875rem 0.875rem;
+      font-size: 0.875rem;
+      outline: none;
+    }
+    .control-select:focus { border-color: var(--accent); }
+
+    .sample-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.5rem;
+      max-height: 9.5rem;
+      overflow-y: auto;
+      padding-right: 0.2rem;
+    }
+    .advanced-drawer {
+      border-top: 1px solid var(--line);
+      padding-top: 0.875rem;
+    }
+    .advanced-drawer summary {
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      font-size: 0.75rem;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: rgba(245, 245, 243, 0.55);
+    }
+    .advanced-drawer summary::-webkit-details-marker { display: none; }
+    .advanced-drawer[open] summary { margin-bottom: 1rem; color: var(--foreground); }
+    .sample-thumb {
+      position: relative;
+      border-radius: var(--radius-control);
+      overflow: hidden;
+      border: 2px solid transparent;
+      background: var(--surface);
+      aspect-ratio: 4/3;
+      cursor: pointer;
+      transition: border-color 0.2s ease, transform 0.2s ease;
+    }
+    .sample-thumb:hover { transform: translateY(-2px); }
+    .sample-thumb.is-selected { border-color: var(--accent); }
+    .sample-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .sample-thumb__name {
+      position: absolute;
+      inset-inline: 0;
+      bottom: 0;
+      padding: 0.25rem 0.35rem;
+      font-size: 0.625rem;
+      font-weight: 500;
+      color: #fff;
+      background: linear-gradient(transparent, rgba(10, 10, 10, 0.85));
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-align: left;
+    }
+
+    .upload-zone {
+      border: 1px dashed rgba(255, 255, 255, 0.2);
+      border-radius: var(--radius-control);
+      background: var(--surface);
+      padding: 0.875rem 1rem;
+      text-align: center;
+      font-size: 0.8125rem;
+      color: rgba(245, 245, 243, 0.75);
+      cursor: pointer;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+    .upload-zone:hover {
+      background: var(--surface-2);
+      border-color: var(--accent);
+    }
+
+    .range-input {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .class-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.375rem;
+      max-height: 7.5rem;
+      overflow-y: auto;
+      padding-right: 0.25rem;
+    }
+    .class-chip {
+      border: 1px solid var(--line);
+      background: var(--surface);
+      border-radius: var(--radius-pill);
+      padding: 0.25rem 0.625rem;
+      font-size: 0.7rem;
+      font-weight: 500;
+      color: rgba(245, 245, 243, 0.75);
+      transition: all 0.2s ease;
+    }
+    .class-chip.is-active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .demo-error {
+      border-radius: var(--radius-control);
+      background: rgba(239, 68, 68, 0.12);
+      border: 1px solid rgba(239, 68, 68, 0.32);
+      padding: 0.625rem 0.875rem;
+      font-size: 0.78rem;
+      color: #fca5a5;
+    }
+
+    /* Dark Inspection Theater (#0a0a0a) */
+    .theater-card {
+      background: var(--ink);
+      color: #fff;
+      border-radius: var(--radius-card);
+      padding: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06);
+    }
+    @media (min-width: 640px) {
+      .theater-card { padding: 2rem; }
+    }
+    .theater-topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      padding-bottom: 1rem;
+    }
+    .theater-stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1.5rem;
+    }
+    .theater-stat-label {
+      font-size: 0.6875rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: rgba(255, 255, 255, 0.45);
+    }
+    .theater-stat-val {
+      font-size: 1.25rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      margin-top: 0.15rem;
+    }
+    .theater-stat-val.is-accent { color: var(--accent-from); }
+
+    .theater-views {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 0.25rem;
+      background: rgba(255, 255, 255, 0.08);
+      padding: 0.25rem;
+      border-radius: var(--radius-pill);
+    }
+    .theater-view-btn {
+      border-radius: var(--radius-pill);
+      padding: 0.4rem 0.85rem;
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: rgba(255, 255, 255, 0.65);
+      transition: all 0.2s ease;
+    }
+    .theater-view-btn.is-active {
+      background: #fff;
+      color: var(--ink);
+    }
+
+    .theater-stage {
+      position: relative;
+      width: 100%;
+      min-height: 24rem;
+      max-height: 36rem;
+      border-radius: var(--radius-card-sm);
+      overflow: hidden;
+      background: #141414;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      display: grid;
+      place-items: center;
+    }
+    .theater-stage img {
+      width: 100%;
+      height: 100%;
+      max-height: 36rem;
+      object-fit: contain;
+    }
+    .theater-stage canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .theater-empty {
+      padding: 3rem 1.5rem;
+      text-align: center;
+      color: rgba(255, 255, 255, 0.5);
+      font-size: 0.875rem;
+    }
+    .theater-loading-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(10, 10, 10, 0.78);
+      backdrop-filter: blur(6px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.75rem;
+      z-index: 10;
+    }
+    .theater-spinner {
+      width: 2rem;
+      height: 2rem;
+      border-radius: 9999px;
+      border: 2px solid rgba(255, 255, 255, 0.18);
+      border-top-color: var(--accent-from);
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .theater-footer {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+    .count-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+    .count-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: var(--radius-pill);
+      padding: 0.375rem 0.875rem;
+      font-size: 0.78rem;
+    }
+    .count-pill strong { color: var(--accent-from); font-variant-numeric: tabular-nums; }
+
+    .detections-list {
+      max-height: 13rem;
+      overflow-y: auto;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      padding-top: 0.75rem;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+      gap: 0.5rem;
+    }
+    .detection-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 0.5rem 0.75rem;
+      border-radius: var(--radius-control);
+      background: rgba(255, 255, 255, 0.05);
+      font-size: 0.75rem;
+    }
+    .detection-row__cls { font-weight: 500; text-transform: capitalize; }
+    .detection-row__conf {
+      font-variant-numeric: tabular-nums;
+      color: var(--accent-from);
+      font-weight: 600;
+    }
+
+    /* Change Detection Delta Table */
+    .delta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+      gap: 0.75rem;
+    }
+    .delta-item {
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: var(--radius-control);
+      padding: 0.75rem 1rem;
+      background: rgba(255, 255, 255, 0.04);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.8125rem;
+    }
+    .delta-badge-pos { color: #4ade80; font-weight: 600; }
+    .delta-badge-neg { color: #f87171; font-weight: 600; }
+    .delta-badge-zero { color: rgba(255, 255, 255, 0.45); }
+
+    /* Metrics & Alerts Tab */
+    .metrics-tab-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1.5rem;
+    }
+    @media (min-width: 1024px) {
+      .metrics-tab-grid { grid-template-columns: 1.15fr 0.85fr; }
+    }
+    .ap-bars {
+      display: flex;
+      flex-direction: column;
+      gap: 0.625rem;
+    }
+    .ap-row {
+      display: grid;
+      grid-template-columns: 8.5rem 1fr 3.5rem;
+      align-items: center;
+      gap: 0.75rem;
+      font-size: 0.78rem;
+    }
+    .ap-track {
+      height: 0.45rem;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+    }
+    .ap-fill {
+      height: 100%;
+      border-radius: 9999px;
+      background: linear-gradient(90deg, var(--accent-from), var(--accent));
+    }
+    .history-feed {
+      display: flex;
+      flex-direction: column;
+      gap: 0.625rem;
+      max-height: 20rem;
+      overflow-x: hidden;
+      overflow-y: auto;
+      padding-right: 0.25rem;
+    }
+    .history-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.75rem 1rem;
+      border-radius: var(--radius-control);
+      background: var(--surface);
+      border: 1px solid var(--line);
+      font-size: 0.8125rem;
+      color: var(--foreground);
+      text-align: left;
+      width: 100%;
+      transition: border-color 0.2s ease, transform 0.2s ease;
+    }
+    .history-item:hover {
+      border-color: var(--accent);
+      transform: translateX(3px);
+    }
+
+    /* ============================================================
+       7. PORTFOLIO (#works)
+       ============================================================ */
+    .portfolio-section { background: var(--background); }
+    .portfolio-shell {
+      padding-top: 2.5rem;
+      padding-bottom: 5rem;
+    }
+    @media (min-width: 1024px) {
+      .portfolio-shell { padding-bottom: 7rem; }
+    }
+    .portfolio-head {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      margin-bottom: 3rem;
+      gap: 1.25rem;
+    }
+    .portfolio-h2 {
+      width: fit-content;
+      font-size: 2.25rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+    @media (min-width: 640px) { .portfolio-h2 { font-size: 3rem; } }
+
+    .portfolio-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1.5rem;
+    }
+    @media (min-width: 768px) {
+      .portfolio-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    .portfolio-card {
+      position: relative;
+      min-height: 22rem;
+      overflow: hidden;
+      border-radius: var(--radius-card);
+      background: var(--ink);
+      padding: 1.5rem;
+      color: #fff;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.05);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      cursor: pointer;
+      will-change: transform;
+    }
+    @media (min-width: 640px) {
+      .portfolio-card { min-height: 26rem; padding: 2rem; }
+    }
+    .portfolio-card__bg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0.22;
+      transition: opacity 0.45s ease, transform 0.6s ease;
+      pointer-events: none;
+    }
+    .portfolio-card:hover .portfolio-card__bg {
+      opacity: 0.36;
+      transform: scale(1.03);
+    }
+    .portfolio-card__scrim {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(10, 10, 10, 0.55) 0%, rgba(10, 10, 10, 0.45) 45%, rgba(10, 10, 10, 0.92) 100%);
+      pointer-events: none;
+    }
+    .portfolio-card__meta {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.025em;
+      color: rgba(255, 255, 255, 0.55);
+    }
+    .portfolio-card__badge {
+      width: 2.75rem;
+      height: 2.75rem;
+      display: grid;
+      place-items: center;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.15);
+      font-size: 1.125rem;
+      will-change: transform;
+    }
+    .portfolio-card__watermark {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      display: grid;
+      place-items: center;
+      pointer-events: none;
+    }
+    .portfolio-card__mark {
+      display: inline-flex;
+      align-items: flex-start;
+      gap: 0.15rem;
+    }
+    .portfolio-card__mark .icon {
+      font-size: 4.5rem;
+      color: rgba(255, 255, 255, 0.85);
+    }
+    .portfolio-card__mark sup {
+      font-size: 0.75rem;
+      color: rgba(255, 255, 255, 0.55);
+    }
+    .portfolio-card__body {
+      position: relative;
+      z-index: 2;
+      margin-top: auto;
+    }
+    .portfolio-card__title {
+      font-size: 1.5rem;
+      font-weight: 500;
+      letter-spacing: -0.01em;
+    }
+    @media (min-width: 640px) { .portfolio-card__title { font-size: 1.875rem; } }
+    .portfolio-card__desc {
+      margin-top: 0.5rem;
+      max-width: 28rem;
+      font-size: 0.875rem;
+      line-height: 1.5;
+      color: rgba(255, 255, 255, 0.68);
+    }
+    .portfolio-card__tags {
+      margin-top: 1.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    /* ============================================================
+       8. SERVICES (#services)
+       ============================================================ */
+    .services-section { background: var(--background); }
+    .services-shell {
+      padding-block: 5rem;
+    }
+    @media (min-width: 1024px) {
+      .services-shell { padding-block: 7rem; }
+    }
+    .services-h2 {
+      margin: 1.25rem 0 3rem;
+      max-width: 16ch;
+      font-size: 2.25rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+    @media (min-width: 640px) {
+      .services-h2 { margin-bottom: 3.5rem; font-size: 3rem; }
+    }
+    .service-li { border-top: 1px solid var(--line); }
+    .service-li:first-child { border-top: none; }
+    .service-row {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      border-radius: var(--radius-card-sm);
+      padding-block: 1.5rem;
+      padding-left: 1.5rem;
+      padding-right: 1.5rem;
+      background: rgba(255, 255, 255, 0);
+      will-change: background-color, padding;
+      text-align: left;
+      width: 100%;
+    }
+    @media (min-width: 640px) {
+      .service-row { gap: 1.5rem; padding-block: 2rem; }
+    }
+    .service-idx {
+      width: 1.75rem;
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: rgba(245, 245, 243, 0.4);
+      flex-shrink: 0;
+    }
+    @media (min-width: 640px) { .service-idx { width: 2.5rem; } }
+    .service-title {
+      flex: 1;
+      font-size: 1.5rem;
+      font-weight: 500;
+      letter-spacing: -0.01em;
+    }
+    @media (min-width: 640px) { .service-title { font-size: 1.875rem; } }
+    @media (min-width: 768px) { .service-title { font-size: 2.25rem; } }
+    .service-desc {
+      display: none;
+      max-width: 20rem;
+      font-size: 0.875rem;
+      color: rgba(245, 245, 243, 0.55);
+    }
+    @media (min-width: 1024px) { .service-desc { display: block; } }
+    .service-arrow {
+      width: 2.5rem;
+      height: 2.5rem;
+      display: grid;
+      place-items: center;
+      border-radius: 9999px;
+      background: #f5f5f3;
+      color: #0a0a0a;
+      font-size: 1.125rem;
+      flex-shrink: 0;
+      will-change: transform;
+    }
+    @media (min-width: 640px) {
+      .service-arrow { width: 3rem; height: 3rem; }
+    }
+
+    /* ============================================================
+       9. STATS (#metrics)
+       ============================================================ */
+    .stats-section { background: var(--background); }
+    .stats-shell {
+      padding-bottom: 5rem;
+    }
+    @media (min-width: 1024px) {
+      .stats-shell { padding-bottom: 7rem; }
+    }
+    .stats-panel {
+      border-radius: var(--radius-card);
+      background: var(--ink);
+      border: 1px solid var(--line);
+      padding: 3rem 1.5rem;
+      color: #fff;
+    }
+    @media (min-width: 640px) { .stats-panel { padding: 4rem 2rem; } }
+    @media (min-width: 768px) { .stats-panel { padding-inline: 4rem; } }
+    .stats-h2 {
+      margin-top: 1rem;
+      max-width: 20ch;
+      font-size: 1.875rem;
+      font-weight: 500;
+      letter-spacing: -0.01em;
+    }
+    @media (min-width: 768px) { .stats-h2 { font-size: 2.25rem; } }
+    .stats-grid {
+      margin-top: 3.5rem;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      column-gap: 2rem;
+      row-gap: 3rem;
+    }
+    @media (min-width: 1024px) {
+      .stats-grid { grid-template-columns: repeat(4, 1fr); }
+    }
+    .stat-num {
+      font-size: 3rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+    }
+    @media (min-width: 640px) { .stat-num { font-size: 3.75rem; } }
+    @media (min-width: 768px) { .stat-num { font-size: 4.5rem; } }
+    .stat-label {
+      margin-top: 0.75rem;
+      font-size: 0.875rem;
+      color: rgba(255, 255, 255, 0.55);
+    }
+
+    /* ============================================================
+       10. FOOTER
+       ============================================================ */
+    .site-footer {
+      position: relative;
+      overflow: hidden;
+      border-radius: var(--radius-card) var(--radius-card) 0 0;
+      background: var(--ink);
+      border-top: 1px solid var(--line);
+      color: #fff;
+    }
+    .footer-shell {
+      position: relative;
+      z-index: 10;
+      padding-top: 5rem;
+      padding-bottom: 2.5rem;
+    }
+    @media (min-width: 1024px) {
+      .footer-shell { padding-top: 6rem; }
+    }
+    .footer-cta {
+      display: flex;
+      flex-direction: column;
+      gap: 2rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      padding-bottom: 4rem;
+    }
+    @media (min-width: 1024px) {
+      .footer-cta {
+        flex-direction: row;
+        align-items: flex-end;
+        justify-content: space-between;
+      }
+    }
+    .footer-h2 {
+      max-width: 16ch;
+      font-size: 2.25rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      line-height: 1.05;
+    }
+    @media (min-width: 640px) { .footer-h2 { font-size: 3rem; } }
+    @media (min-width: 768px) { .footer-h2 { font-size: 3.75rem; } }
+
+    .footer-cols {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 3rem;
+      padding-block: 4rem;
+    }
+    @media (min-width: 768px) { .footer-cols { grid-template-columns: repeat(2, 1fr); } }
+    @media (min-width: 1024px) { .footer-cols { grid-template-columns: repeat(4, 1fr); } }
+
+    .footer-brand {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 1.125rem;
+      font-weight: 600;
+    }
+    .footer-brand .icon { font-size: 1.25rem; color: var(--accent-from); }
+    .footer-tagline {
+      margin-top: 1rem;
+      max-width: 20rem;
+      font-size: 0.875rem;
+      line-height: 1.55;
+      color: rgba(255, 255, 255, 0.55);
+    }
+    .footer-col-title {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.025em;
+      color: rgba(255, 255, 255, 0.4);
+      margin-bottom: 1rem;
+    }
+    .footer-links {
+      display: flex;
+      flex-direction: column;
+      gap: 0.625rem;
+      font-size: 0.875rem;
+    }
+    .animated-link {
+      display: inline-flex;
+    }
+    .animated-link__inner {
+      display: inline-block;
+      opacity: 0.65;
+      will-change: transform, opacity;
+    }
+    .footer-legal {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      padding-top: 2rem;
+      font-size: 0.75rem;
+      color: rgba(255, 255, 255, 0.45);
+    }
+    @media (min-width: 640px) {
+      .footer-legal { flex-direction: row; }
+    }
+    .footer-legal-links {
+      display: flex;
+      gap: 1.5rem;
+    }
+    .footer-legal-links .animated-link__inner { opacity: 0.7; }
+    .footer-watermark {
+      position: absolute;
+      inset-inline: 0;
+      bottom: -1.5rem;
+      z-index: 0;
+      text-align: center;
+      pointer-events: none;
+      user-select: none;
+      font-weight: 700;
+      line-height: 1;
+      font-size: var(--text-watermark);
+      letter-spacing: -0.04em;
+      color: rgba(255, 255, 255, 0.05);
+    }
+
+    /* ============================================================
+       11. NAV MENU OVERLAY
+       ============================================================ */
+    .nav-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 115;
+      display: none;
+      flex-direction: column;
+      background: var(--ink);
+      color: #fff;
+      opacity: 0;
+      will-change: opacity;
+    }
+    .nav-overlay.is-mounted { display: flex; }
+    .nav-overlay__top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-block: 1.25rem;
+    }
+    @media (min-width: 640px) { .nav-overlay__top { padding-block: 1.5rem; } }
+    .nav-overlay__brand {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 1.125rem;
+      font-weight: 600;
+    }
+    .nav-overlay__brand .icon { font-size: 1.25rem; color: var(--accent-from); }
+    .nav-overlay__close {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: var(--radius-control);
+      padding: 0.5rem 1rem;
+      font-size: 0.75rem;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: rgba(255, 255, 255, 0.7);
+      transition: border-color 0.2s ease, color 0.2s ease;
+    }
+    .nav-overlay__close:hover {
+      border-color: rgba(255, 255, 255, 0.4);
+      color: #fff;
+    }
+    .nav-overlay__close .icon { font-size: 0.875rem; }
+    .nav-overlay__body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .nav-overlay__list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+    .nav-overlay__item {
+      width: 100%;
+      display: flex;
+      align-items: baseline;
+      gap: 1rem;
+      padding-block: 0.5rem;
+      text-align: left;
+      font-size: 2.25rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      transform: translateY(1rem);
+      opacity: 0;
+      transition: transform 0.5s ease-out, opacity 0.5s ease-out;
+    }
+    @media (min-width: 640px) { .nav-overlay__item { font-size: 3.75rem; } }
+    .nav-overlay.is-open .nav-overlay__item {
+      transform: translateY(0);
+      opacity: 1;
+    }
+    .nav-overlay__idx {
+      font-size: 1rem;
+      font-weight: 400;
+      color: rgba(255, 255, 255, 0.3);
+      transition: color 0.3s ease;
+    }
+    .nav-overlay__label {
+      color: rgba(255, 255, 255, 0.7);
+      transition: color 0.3s ease;
+    }
+    .nav-overlay__item:hover .nav-overlay__idx { color: var(--accent-from); }
+    .nav-overlay__item:hover .nav-overlay__label { color: #fff; }
+    .nav-overlay__bottom {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      padding-block: 1.5rem;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.025em;
+      color: rgba(255, 255, 255, 0.45);
+    }
+    @media (min-width: 640px) {
+      .nav-overlay__bottom {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+      }
+    }
+    .nav-overlay__cta {
+      color: rgba(255, 255, 255, 0.75);
+      text-transform: uppercase;
+      letter-spacing: 0.025em;
+    }
+    .nav-overlay__cta:hover { color: #fff; text-decoration: underline; }
+
+    /* ============================================================
+       12. REQUEST / QUICK SCAN MODAL
+       ============================================================ */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 110;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 1rem;
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(16px);
+      opacity: 0;
+    }
+    @media (min-width: 640px) {
+      .modal-backdrop { align-items: center; }
+    }
+    .modal-backdrop.is-mounted { display: flex; }
+
+    .modal-panel {
+      position: relative;
+      width: 100%;
+      max-width: 32rem;
+      overflow: hidden;
+      border-radius: var(--radius-card);
+      background: var(--ink);
+      color: var(--foreground);
+      padding: 1.5rem;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--line);
+      transform: translateY(28px);
+      opacity: 0;
+      will-change: transform, opacity;
+    }
+    @media (min-width: 640px) {
+      .modal-panel { padding: 2rem; }
+    }
+    .modal-close {
+      position: absolute;
+      right: 1rem;
+      top: 1rem;
+      width: 2.25rem;
+      height: 2.25rem;
+      display: grid;
+      place-items: center;
+      border-radius: 9999px;
+      background: var(--surface);
+      color: rgba(245, 245, 243, 0.7);
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+    .modal-close:hover { background: var(--surface-2); color: #fff; }
+    .modal-head {
+      margin-bottom: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.375rem;
+    }
+    .modal-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.875rem;
+      font-weight: 500;
+      color: rgba(245, 245, 243, 0.68);
+    }
+    .modal-eyebrow-dot {
+      width: 0.375rem;
+      height: 0.375rem;
+      border-radius: 9999px;
+      background: var(--accent);
+    }
+    .modal-h2 {
+      font-size: 1.5rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+    @media (min-width: 640px) { .modal-h2 { font-size: 1.875rem; } }
+    .modal-form {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+    .modal-field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.375rem;
+    }
+    .modal-field-label {
+      font-size: 0.75rem;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.025em;
+      color: rgba(245, 245, 243, 0.55);
+    }
+    .modal-input {
+      width: 100%;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--foreground);
+      border-radius: var(--radius-control);
+      padding: 0.75rem 1rem;
+      font-size: 0.875rem;
+      outline: none;
+      transition: border-color 0.2s ease, background-color 0.2s ease;
+    }
+    .modal-input:focus {
+      border-color: var(--accent);
+      background: var(--surface-2);
+    }
+    .modal-textarea { resize: none; }
+    .modal-actions {
+      margin-top: 0.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+    .modal-note {
+      font-size: 0.75rem;
+      color: rgba(245, 245, 243, 0.48);
+    }
+    .modal-success {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      padding-block: 2rem;
+      gap: 1rem;
+    }
+    .modal-success.is-visible { display: flex; }
+    .modal-success__badge {
+      width: 3.5rem;
+      height: 3.5rem;
+      display: grid;
+      place-items: center;
+      border-radius: 9999px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      color: var(--accent-from);
+      font-size: 1.5rem;
+    }
+    .modal-success__title { font-size: 1.5rem; font-weight: 600; }
+    .modal-success__desc {
+      max-width: 32ch;
+      font-size: 0.875rem;
+      color: rgba(245, 245, 243, 0.65);
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <!-- Skip Link -->
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <!-- 1. PageLoader -->
+  <div id="pageLoader" class="page-loader" role="status" aria-live="polite" aria-label="Loading AeroSight">
+    <div id="loaderCenter" class="loader-center">
+      <div class="loader-brand">
+        <svg class="icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="11" y="11" width="26" height="26" rx="4" transform="rotate(24 24 24)"/>
+          <circle cx="24" cy="24" r="4" fill="currentColor" stroke="none"/>
+          <path d="M24 4v6M24 38v6M4 24h6M38 24h6"/>
+        </svg>
+        <span>AeroSight</span>
+      </div>
+      <p class="loader-tagline">Aerial intelligence, shipped with quiet precision.</p>
+    </div>
+    <div id="loaderProgress" class="loader-progress">
+      <div class="loader-track"><div id="loaderFill" class="loader-fill"></div></div>
+      <div class="loader-meta">
+        <span>Loading</span>
+        <span id="loaderCount" class="loader-count">000</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Header -->
+  <header id="siteHeader" class="site-header">
+    <div class="shell header-inner">
+      <button type="button" class="brand-btn" data-scroll-to="home" aria-label="AeroSight Home">
+        <span class="brand-btn__inner" data-hover-spring="scale:1.04;t:320;f:18">
+          <svg class="icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="11" y="11" width="26" height="26" rx="4" transform="rotate(24 24 24)"/>
+            <circle cx="24" cy="24" r="4" fill="currentColor" stroke="none"/>
+            <path d="M24 4v6M24 38v6M4 24h6M38 24h6"/>
+          </svg>
+          <span>AeroSight</span>
+        </span>
+      </button>
+
+      <nav class="header-nav" aria-label="Primary">
+        <ul>
+          <li>
+            <button type="button" class="header-nav-link" aria-current="page" data-scroll-to="home" data-hover-spring="y:-2;opFrom:0.8;opTo:1;t:320;f:22">Home</button>
+          </li>
+          <li>
+            <button type="button" class="header-nav-link" data-scroll-to="demo" data-hover-spring="y:-2;opFrom:0.8;opTo:1;t:320;f:22">Live Demo</button>
+          </li>
+          <li>
+            <button type="button" class="header-nav-link" data-scroll-to="services" data-hover-spring="y:-2;opFrom:0.8;opTo:1;t:320;f:22">
+              <span>Architecture</span>
+              <span class="header-nav-caret" aria-hidden="true">&#9662;</span>
+            </button>
+          </li>
+          <li>
+            <button type="button" class="header-nav-link" data-scroll-to="works" data-hover-spring="y:-2;opFrom:0.8;opTo:1;t:320;f:22">Archive</button>
+          </li>
+          <li>
+            <button type="button" class="header-nav-link" data-scroll-to="metrics" data-hover-spring="y:-2;opFrom:0.8;opTo:1;t:320;f:22">Metrics</button>
+          </li>
+          <li>
+            <button type="button" class="header-nav-link" data-open-modal="true" data-hover-spring="y:-2;opFrom:0.8;opTo:1;t:320;f:22">Contact</button>
+          </li>
+        </ul>
+      </nav>
+
+      <div class="header-right">
+        <div class="clock-chip" aria-label="Local time">
+          <span class="clock-chip__label">Local time</span>
+          <span class="clock-chip__time js-clock-time">9:41am</span>
+          <span class="clock-chip__sep" aria-hidden="true">&bull;</span>
+          <span class="clock-chip__date js-clock-date">12 March, 2025</span>
+        </div>
+        <button type="button" id="openMenuBtn" class="menu-btn" aria-label="Open navigation menu" aria-expanded="false">
+          <span class="menu-btn__inner" data-hover-spring="scale:1.05;t:320;f:18">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="M4 6h16M4 12h16M4 18h16"/>
+            </svg>
+            <span class="menu-btn__text">Menu</span>
+          </span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- 3. Hero (#home) -->
+    <section id="home" class="hero">
+      <div id="heroLiquid" class="liquid-stage">
+        <img id="heroBaseImg" class="liquid-stage__base" src="/demo/hero_clean.jpg" alt="Calm low-noise aerial shoreline capture" />
+        <div class="liquid-stage__wash"></div>
+        <canvas id="heroLiquidCanvas" class="liquid-stage__canvas" aria-hidden="true"></canvas>
+      </div>
+      <div class="hero-vignette"></div>
+      <div class="hero-watermark" data-hero-reveal="watermark">AEROSIGHT</div>
+
+      <div class="shell hero-grid">
+        <div class="hero-left">
+          <div class="eyebrow reveal-item" data-hero-reveal="eyebrow" data-delay="200" data-from-y="10">
+            <span class="eyebrow-dot"></span>
+            <span>DOTA v1.0 &middot; YOLO-OBB Engine</span>
+          </div>
+
+          <h1 class="hero-h1" data-reveal="lines" data-hero-gate="true" data-delay="250" data-stagger="120">
+            <span class="line-clip"><span class="line-inner">Aerial vision,</span></span>
+            <span class="line-clip"><span class="line-inner">detected with</span></span>
+            <span class="line-clip"><span class="line-inner">rotated precision</span></span>
+          </h1>
+
+          <div class="hero-ctas reveal-item" data-hero-reveal="ctas" data-delay="650" data-from-y="12">
+            <span class="pill-btn-wrap" data-hover-spring="scale:1.04;t:320;f:18;childSelector:.pill-btn__icon;childX:3;childY:0">
+              <button type="button" class="pill-btn pill-btn--dark pill-btn--arrow" data-scroll-to="demo">
+                <span>Launch Live Demo</span>
+                <span class="pill-btn__badge">
+                  <span class="pill-btn__icon">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                  </span>
+                </span>
+              </button>
+            </span>
+
+            <span class="pill-btn-wrap" data-hover-spring="scale:1.04;t:320;f:18">
+              <button type="button" class="pill-btn pill-btn--outline" data-scroll-to="works">Archive</button>
+            </span>
+          </div>
+          <span id="heroMetricsLine" class="sr-only">64.4% mAP50</span>
+        </div>
+
+        <div class="hero-right">
+          <div class="hero-card reveal-item" data-hero-reveal="card" data-delay="400" data-from-y="16" data-from-scale="0.96" data-t="200" data-f="24">
+            <div id="heroCardRow" class="hero-card__row" role="button" tabindex="0" aria-label="Cycle AeroSight capabilities">
+              <div class="hero-card__tile">
+                <svg class="icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="11" y="11" width="26" height="26" rx="4" transform="rotate(24 24 24)"/>
+                  <circle cx="24" cy="24" r="4" fill="currentColor" stroke="none"/>
+                  <path d="M24 4v6M24 38v6M4 24h6M38 24h6"/>
+                </svg>
+              </div>
+              <div class="hero-card__panel">
+                <div class="hero-card__slot">
+                  <div id="heroCardSlide" class="hero-card__slide">
+                    <div id="heroCardCaption" class="hero-card__caption">Oriented Boxes</div>
+                    <div id="heroCardTitle" class="hero-card__title">8-point rotated OBB.</div>
+                  </div>
+                </div>
+                <div class="hero-card__controls">
+                  <div id="heroCardDots" class="hero-card__dots">
+                    <span class="hero-card__dot is-active"></span>
+                    <span class="hero-card__dot"></span>
+                    <span class="hero-card__dot"></span>
+                  </div>
+                  <div class="hero-card__nav">
+                    <button type="button" id="heroCardPrev" class="hero-card__btn" aria-label="Previous highlight">
+                      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="transform: rotate(180deg)"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                    </button>
+                    <button type="button" id="heroCardNext" class="hero-card__btn" aria-label="Next highlight">
+                      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="partners reveal-item" data-hero-reveal="partners" data-delay="550" data-from-y="14" data-t="200" data-f="24">
+            <div class="partners__grid">
+              <span class="partner-item" data-hover-spring="y:-2;opFrom:0.75;opTo:1;t:320;f:20">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/></svg>
+                <span>YOLOv8</span>
+              </span>
+              <span class="partner-item" data-hover-spring="y:-2;opFrom:0.75;opTo:1;t:320;f:20">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/></svg>
+                <span>DOTA v1</span>
+              </span>
+              <span class="partner-item" data-hover-spring="y:-2;opFrom:0.75;opTo:1;t:320;f:20">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/></svg>
+                <span>FastAPI</span>
+              </span>
+              <span class="partner-item" data-hover-spring="y:-2;opFrom:0.75;opTo:1;t:320;f:20">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/></svg>
+                <span>Shapely</span>
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="shell hero-footer reveal-item" data-hero-reveal="footer" data-delay="900">
+        <span id="heroEngineStatus">Tiled OBB Engine &middot; Ready</span>
+        <span class="hero-footer__mid">1024&times;1024 Sliding Window &middot; 200px Overlap</span>
+        <button type="button" class="hero-footer__scroll" data-scroll-to="demo">
+          <span>Scroll to explore</span>
+          <span aria-hidden="true">&darr;</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 4. About (#about) -->
+    <section id="about" class="about-section">
+      <div class="shell about-grid">
+        <div class="about-globe-col">
+          <svg class="icon about-globe-bg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="0.9" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.25"/>
+            <path d="M12 2.75c2.6 2.3 4 5.8 4 9.25s-1.4 6.95-4 9.25c-2.6-2.3-4-5.8-4-9.25s1.4-6.95 4-9.25zM2.75 12h18.5"/>
+          </svg>
+          <div class="eyebrow" style="position:relative">
+            <span class="eyebrow-dot"></span>
+            <span>The Platform</span>
+          </div>
+          <div class="about-footnote reveal-item" data-scroll-reveal="true" data-from-y="12">
+            <span>End-to-end aerial surveillance across airfields, harbors, and transit hubs.</span>
+          </div>
+        </div>
+
+        <div class="about-statement">
+          <h2 class="about-h2" data-reveal="words" data-word-stagger="35">
+            We built AeroSight to transform raw orthophotos into <span class="muted">oriented bounding boxes, bi-temporal change deltas, and real-time operational telemetry.</span>
+          </h2>
+
+          <div class="about-footer-row reveal-item" data-scroll-reveal="true" data-from-y="12" data-delay="200">
+            <div class="about-social-label" style="margin-bottom:0">YOLO-OBB &middot; DOTA v1.0</div>
+
+            <span class="pill-btn-wrap" data-hover-spring="scale:1.04;t:320;f:18;childSelector:.pill-btn__icon;childX:3;childY:0">
+              <button type="button" class="pill-btn pill-btn--outline pill-btn--arrow" data-scroll-to="demo">
+                <span>Try Live Demo</span>
+                <span class="pill-btn__badge">
+                  <span class="pill-btn__icon">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                  </span>
+                </span>
+              </button>
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. CreateBand ("Scan / Detect / -> / Compare") -->
+    <section class="create-band" aria-label="Pipeline flow">
+      <ul class="shell create-list">
+        <li class="create-item reveal-item" data-scroll-reveal="true" data-from-y="28" data-t="200" data-f="22" data-delay="0">
+          <div class="create-pill create-pill--light" data-hover-spring="scale:1.03;t:300;f:18">Scan</div>
+        </li>
+        <li class="create-item reveal-item" data-scroll-reveal="true" data-from-y="28" data-t="200" data-f="22" data-delay="120">
+          <div class="create-pill create-pill--accent" data-hover-spring="scale:1.03;t:300;f:18">Detect</div>
+        </li>
+        <li class="create-item reveal-item" data-scroll-reveal="true" data-from-y="28" data-t="200" data-f="22" data-delay="240">
+          <div class="create-pill create-pill--dark" data-hover-spring="scale:1.03;t:300;f:18" aria-label="to">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </div>
+        </li>
+        <li class="create-item reveal-item" data-scroll-reveal="true" data-from-y="28" data-t="200" data-f="22" data-delay="360">
+          <div class="create-pill create-pill--ghost" data-hover-spring="scale:1.03;t:300;f:18">Compare</div>
+        </li>
+      </ul>
+    </section>
+
+    <!-- 6. Interactive AeroSight Demo Studio (#demo) -->
+    <section id="demo" class="demo-section">
+      <div class="shell">
+        <div class="demo-header">
+          <div>
+            <div class="eyebrow reveal-item" data-scroll-reveal="true" data-from-y="10">
+              <span class="eyebrow-dot"></span>
+              <span>Interactive Studio</span>
+            </div>
+            <h2 class="demo-h2" data-reveal="lines" data-delay="120">
+              <span class="line-clip"><span class="line-inner">Live AeroSight</span></span>
+              <span class="line-clip"><span class="line-inner">inference demo</span></span>
+            </h2>
+          </div>
+
+          <div class="demo-header-right">
+            <div class="status-badge">
+              <span id="apiStatusDot" class="status-dot"></span>
+              <span id="apiStatusText">Connecting to FastAPI backend...</span>
+            </div>
+            <div class="demo-tabs" role="tablist" aria-label="Demo workspace mode">
+              <button type="button" class="demo-tab is-active" role="tab" aria-selected="true" data-demo-tab="detect">01 &middot; OBB Detection</button>
+              <button type="button" class="demo-tab" role="tab" aria-selected="false" data-demo-tab="change">02 &middot; Change Detection</button>
+              <button type="button" class="demo-tab" role="tab" aria-selected="false" data-demo-tab="metrics">03 &middot; Metrics &amp; History</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 1: OBB OBJECT DETECTION -->
+        <div id="pane-detect" class="demo-pane is-active">
+          <div class="demo-workspace-grid">
+            <div class="control-card">
+              <div class="control-group">
+                <div class="control-label">
+                  <span>Active Model Weights</span>
+                  <span id="modelActiveTag" class="val">yolov8n-obb.pt</span>
+                </div>
+                <select id="modelSelect" class="control-select" aria-label="Select YOLO-OBB weights">
+                  <option value="yolov8n-obb.pt" selected>yolov8n-obb.pt (DOTA v1.0 Full Weights)</option>
+                  <option value="best.pt">best.pt (Custom Smoke-Trained)</option>
+                  <option value="yolov8s-obb.pt">yolov8s-obb.pt (Pretrained Small)</option>
+                </select>
+              </div>
+
+              <div class="control-group">
+                <div class="control-label">
+                  <span>Curated DOTA Scenes</span>
+                  <span id="selectedSceneLabel" class="val">P0053.jpg</span>
+                </div>
+                <div id="sampleStrip" class="sample-strip"></div>
+              </div>
+
+              <div class="control-group">
+                <label class="upload-zone">
+                  <input id="detectFileInput" type="file" accept="image/*" class="sr-only" />
+                  <span id="detectFileLabel">Upload custom aerial image (.jpg / .png)</span>
+                </label>
+              </div>
+
+              <div class="control-group">
+                <div class="control-label">
+                  <span>Confidence Threshold</span>
+                  <span id="confVal" class="val">0.52</span>
+                </div>
+                <input id="confSlider" class="range-input" type="range" min="0.10" max="0.90" step="0.02" value="0.52" />
+              </div>
+
+              <details class="advanced-drawer">
+                <summary>
+                  <span>Advanced Parameters</span>
+                  <span>&#9662;</span>
+                </summary>
+                <div style="display:flex;flex-direction:column;gap:1rem">
+                  <div class="control-group">
+                    <div class="control-label">
+                      <span>Rotated NMS IoU</span>
+                      <span id="iouVal" class="val">0.45</span>
+                    </div>
+                    <input id="iouSlider" class="range-input" type="range" min="0.10" max="0.85" step="0.05" value="0.45" />
+                  </div>
+
+                  <div class="control-group">
+                    <div class="control-label">
+                      <span>Class Filter (Optional)</span>
+                      <button type="button" id="clearClassesBtn" style="font-size:0.7rem;color:var(--accent);text-transform:none;letter-spacing:0">All 15</button>
+                    </div>
+                    <div id="classFilterChips" class="class-chips"></div>
+                  </div>
+                </div>
+              </details>
+
+              <div id="detectError" class="demo-error" style="display:none"></div>
+
+              <span class="pill-btn-wrap" data-hover-spring="scale:1.03;t:320;f:18;childSelector:.pill-btn__icon;childX:3;childY:0" style="width:100%">
+                <button type="button" id="runDetectBtn" class="pill-btn pill-btn--dark pill-btn--arrow" style="width:100%;justify-content:space-between">
+                  <span id="runDetectLabel">Run OBB Detection</span>
+                  <span class="pill-btn__badge">
+                    <span class="pill-btn__icon">
+                      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                    </span>
+                  </span>
+                </button>
+              </span>
+            </div>
+
+            <div class="theater-card">
+              <div class="theater-topbar">
+                <div class="theater-stats">
+                  <div>
+                    <div class="theater-stat-label">Detections</div>
+                    <div id="detTotalVal" class="theater-stat-val is-accent">—</div>
+                  </div>
+                  <div>
+                    <div class="theater-stat-label">Latency</div>
+                    <div id="detLatencyVal" class="theater-stat-val">—</div>
+                  </div>
+                  <div>
+                    <div class="theater-stat-label">Model</div>
+                    <div id="detModelVal" class="theater-stat-val" style="font-size:0.95rem;margin-top:0.35rem">—</div>
+                  </div>
+                  <div>
+                    <div class="theater-stat-label">Alert Status</div>
+                    <div id="detAlertVal" class="theater-stat-val" style="font-size:0.95rem;margin-top:0.35rem">Ready</div>
+                  </div>
+                </div>
+
+                <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap">
+                  <div class="theater-views" role="group" aria-label="Result view mode">
+                    <button type="button" class="theater-view-btn is-active" data-det-view="annotated">Annotated OBB</button>
+                    <button type="button" class="theater-view-btn" data-det-view="brush">Brush Reveal</button>
+                    <button type="button" class="theater-view-btn" data-det-view="original">Original</button>
+                  </div>
+                  <a id="downloadDetBtn" class="theater-view-btn" style="background:rgba(255,255,255,0.12);color:#fff;display:none" download="aerosight_obb.jpg">Download</a>
+                </div>
+              </div>
+
+              <div id="detectStage" class="theater-stage">
+                <img id="detectStageImg" src="/demo/run_init_aircraft_runway.jpg" alt="AeroSight detection preview" />
+                <canvas id="detectBrushCanvas" aria-hidden="true" style="display:none"></canvas>
+                <div id="detectLoading" class="theater-loading-overlay" style="display:none">
+                  <div class="theater-spinner"></div>
+                  <div style="font-size:0.875rem;font-weight:500">Running 1024px tiled YOLO-OBB inference...</div>
+                </div>
+              </div>
+
+              <div class="theater-footer">
+                <div id="detCountsBar" class="count-pills">
+                  <span class="count-pill"><span>Scene:</span> <strong>P0053.jpg (val)</strong></span>
+                  <span class="count-pill"><span>Action:</span> <strong>Click Run OBB Detection for live JSON telemetry</strong></span>
+                </div>
+                <div id="detList" class="detections-list" style="display:none"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: BI-TEMPORAL CHANGE DETECTION -->
+        <div id="pane-change" class="demo-pane">
+          <div class="demo-workspace-grid">
+            <div class="control-card">
+              <div class="control-group">
+                <div class="control-label">
+                  <span>Quick Temporal Presets</span>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:0.5rem">
+                  <button type="button" class="upload-zone" data-change-preset="P0003.jpg,P0053.jpg" style="text-align:left;font-weight:500">
+                    Airfield Sweep: P0003 &rarr; P0053
+                  </button>
+                  <button type="button" class="upload-zone" data-change-preset="P0004.jpg,P0007.jpg" style="text-align:left;font-weight:500">
+                    Logistics Pair: P0004 &rarr; P0007
+                  </button>
+                </div>
+              </div>
+
+              <div class="control-group">
+                <div class="control-label">
+                  <span>Capture A (T0 Before)</span>
+                  <span id="beforeLabel" class="val">P0003.jpg</span>
+                </div>
+                <select id="beforeSampleSelect" class="control-select"></select>
+                <label class="upload-zone">
+                  <input id="beforeFileInput" type="file" accept="image/*" class="sr-only" />
+                  <span>Or upload Before T0 image</span>
+                </label>
+              </div>
+
+              <div class="control-group">
+                <div class="control-label">
+                  <span>Capture B (T1 After)</span>
+                  <span id="afterLabel" class="val">P0053.jpg</span>
+                </div>
+                <select id="afterSampleSelect" class="control-select"></select>
+                <label class="upload-zone">
+                  <input id="afterFileInput" type="file" accept="image/*" class="sr-only" />
+                  <span>Or upload After T1 image</span>
+                </label>
+              </div>
+
+              <div class="control-group">
+                <div class="control-label">
+                  <span>Confidence Threshold</span>
+                  <span id="changeConfVal" class="val">0.52</span>
+                </div>
+                <input id="changeConfSlider" class="range-input" type="range" min="0.10" max="0.90" step="0.02" value="0.52" />
+              </div>
+
+              <div id="changeError" class="demo-error" style="display:none"></div>
+
+              <span class="pill-btn-wrap" data-hover-spring="scale:1.03;t:320;f:18;childSelector:.pill-btn__icon;childX:3;childY:0" style="width:100%">
+                <button type="button" id="runChangeBtn" class="pill-btn pill-btn--dark pill-btn--arrow" style="width:100%;justify-content:space-between">
+                  <span id="runChangeLabel">Run Change Detection</span>
+                  <span class="pill-btn__badge">
+                    <span class="pill-btn__icon">
+                      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                    </span>
+                  </span>
+                </button>
+              </span>
+            </div>
+
+            <div class="theater-card">
+              <div class="theater-topbar">
+                <div class="theater-stats">
+                  <div>
+                    <div class="theater-stat-label">New Assets</div>
+                    <div id="chgNewVal" class="theater-stat-val" style="color:#4ade80">—</div>
+                  </div>
+                  <div>
+                    <div class="theater-stat-label">Missing</div>
+                    <div id="chgMissingVal" class="theater-stat-val" style="color:#f87171">—</div>
+                  </div>
+                  <div>
+                    <div class="theater-stat-label">Persistent</div>
+                    <div id="chgUnchangedVal" class="theater-stat-val">—</div>
+                  </div>
+                  <div>
+                    <div class="theater-stat-label">Latency</div>
+                    <div id="chgLatencyVal" class="theater-stat-val">—</div>
+                  </div>
+                </div>
+
+                <div class="theater-views" role="group" aria-label="Change view mode">
+                  <button type="button" class="theater-view-btn is-active" data-chg-view="comparison">Delta Overlay</button>
+                  <button type="button" class="theater-view-btn" data-chg-view="before">T0 Before</button>
+                  <button type="button" class="theater-view-btn" data-chg-view="after">T1 After</button>
+                </div>
+              </div>
+
+              <div class="theater-stage">
+                <img id="changeStageImg" src="/demo/airport_hangar.jpg" alt="Change detection preview" />
+                <div id="changeLoading" class="theater-loading-overlay" style="display:none">
+                  <div class="theater-spinner"></div>
+                  <div style="font-size:0.875rem;font-weight:500">Matching oriented polygons across T0 and T1...</div>
+                </div>
+              </div>
+
+              <div id="changeDeltaGrid" class="delta-grid">
+                <div class="delta-item"><span>Select T0 &amp; T1 and click Run Change Detection</span><span class="delta-badge-zero">Green = New &middot; Red = Missing</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: EVALUATION METRICS, HISTORY & ALERTS -->
+        <div id="pane-metrics" class="demo-pane">
+          <div class="metrics-tab-grid">
+            <div class="theater-card">
+              <div class="theater-topbar">
+                <div class="theater-stats">
+                  <div>
+                    <div class="theater-stat-label">mAP @ 0.50</div>
+                    <div id="mMap50" class="theater-stat-val is-accent">64.4%</div>
+                  </div>
+                  <div>
+                    <div class="theater-stat-label">mAP 50:95</div>
+                    <div id="mMap5095" class="theater-stat-val">45.1%</div>
+                  </div>
+                  <div>
+                    <div class="theater-stat-label">Precision</div>
+                    <div id="mPrecision" class="theater-stat-val">69.8%</div>
+                  </div>
+                  <div>
+                    <div class="theater-stat-label">Recall</div>
+                    <div id="mRecall" class="theater-stat-val">62.2%</div>
+                  </div>
+                </div>
+
+                <div class="theater-views">
+                  <button type="button" class="theater-view-btn is-active" data-metric-view="bars">Per-Class AP</button>
+                  <button type="button" class="theater-view-btn" data-metric-view="cm">Confusion Matrix</button>
+                </div>
+              </div>
+
+              <div id="apBarsView" class="ap-bars"></div>
+              <div id="cmView" class="theater-stage" style="display:none">
+                <img src="/demo/confusion_matrix_normalized.png" alt="Normalized DOTA v1.0 Confusion Matrix" />
+              </div>
+            </div>
+
+            <div class="control-card">
+              <div class="control-group">
+                <div class="control-label">
+                  <span>Recent Surveillance Runs</span>
+                  <button type="button" id="refreshTelemetryBtn" style="font-size:0.7rem;color:var(--accent);text-transform:none;letter-spacing:0">Refresh</button>
+                </div>
+                <div id="historyFeed" class="history-feed"></div>
+              </div>
+
+              <div class="control-group">
+                <div class="control-label">
+                  <span>Active Alert Feed</span>
+                </div>
+                <div id="alertsFeed" class="history-feed" style="max-height:12rem"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. Portfolio / Surveillance Archive (#works) -->
+    <section id="works" class="portfolio-section">
+      <div class="shell portfolio-shell">
+        <div class="portfolio-head">
+          <div class="eyebrow eyebrow--pill reveal-item" data-scroll-reveal="true" data-from-y="12">
+            <span class="eyebrow-dot"></span>
+            <span>Surveillance Archive</span>
+          </div>
+          <h2 class="portfolio-h2" data-reveal="lines" data-delay="120">
+            <span class="line-clip"><span class="line-inner">Selected Detections</span></span>
+          </h2>
+        </div>
+
+        <ul class="portfolio-grid">
+          <li class="reveal-item" data-scroll-reveal="true" data-from-y="48" data-t="180" data-f="26" data-delay="0">
+            <article class="portfolio-card" data-load-demo="detect:aircraft_runway.jpg" data-hover-spring="y:-8;scale:1.012;t:260;f:22;childSelector:.portfolio-card__badge;childRotate:45;childScale:1.08">
+              <img class="portfolio-card__bg" src="/demo/run_init_aircraft_runway.jpg" alt="" loading="lazy" />
+              <div class="portfolio-card__scrim"></div>
+              <div class="portfolio-card__meta">
+                <span>Airfield &mdash; Tiled OBB</span>
+                <span class="portfolio-card__badge">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg>
+                </span>
+              </div>
+              <div class="portfolio-card__body">
+                <h3 class="portfolio-card__title">Runway 04 Apron</h3>
+                <p class="portfolio-card__desc">High-density aircraft and ground support orientation sweep with rotated polygon NMS.</p>
+                <div class="portfolio-card__tags">
+                  <span class="tag-chip">plane</span>
+                  <span class="tag-chip">large-vehicle</span>
+                  <span class="tag-chip">1024px Tiled</span>
+                </div>
+              </div>
+            </article>
+          </li>
+
+          <li class="reveal-item" data-scroll-reveal="true" data-from-y="48" data-t="180" data-f="26" data-delay="90">
+            <article class="portfolio-card" data-load-demo="detect:harbor_dock.jpg" data-hover-spring="y:-8;scale:1.012;t:260;f:22;childSelector:.portfolio-card__badge;childRotate:45;childScale:1.08">
+              <img class="portfolio-card__bg" src="/demo/run_init_harbor_dock.jpg" alt="" loading="lazy" />
+              <div class="portfolio-card__scrim"></div>
+              <div class="portfolio-card__meta">
+                <span>Maritime &mdash; Polygon IoU</span>
+                <span class="portfolio-card__badge">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg>
+                </span>
+              </div>
+              <div class="portfolio-card__body">
+                <h3 class="portfolio-card__title">Harbor Berth Alpha</h3>
+                <p class="portfolio-card__desc">Arbitrarily angled vessels docked in tight piers, isolated without axis-aligned overlap.</p>
+                <div class="portfolio-card__tags">
+                  <span class="tag-chip">ship</span>
+                  <span class="tag-chip">harbor</span>
+                  <span class="tag-chip">Shapely NMS</span>
+                </div>
+              </div>
+            </article>
+          </li>
+
+          <li class="reveal-item" data-scroll-reveal="true" data-from-y="48" data-t="180" data-f="26" data-delay="180">
+            <article class="portfolio-card" data-load-demo="change:airport_hangar.jpg,aircraft_runway.jpg" data-hover-spring="y:-8;scale:1.012;t:260;f:22;childSelector:.portfolio-card__badge;childRotate:45;childScale:1.08">
+              <img class="portfolio-card__bg" src="/demo/run_init_airport_hangar.jpg" alt="" loading="lazy" />
+              <div class="portfolio-card__scrim"></div>
+              <div class="portfolio-card__meta">
+                <span>Temporal &mdash; Bi-Temporal</span>
+                <span class="portfolio-card__badge">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg>
+                </span>
+              </div>
+              <div class="portfolio-card__body">
+                <h3 class="portfolio-card__title">Hangar Delta Compare</h3>
+                <p class="portfolio-card__desc">T0 vs T1 surveillance delta isolating newly arrived units in green and departures in red.</p>
+                <div class="portfolio-card__tags">
+                  <span class="tag-chip">Change Engine</span>
+                  <span class="tag-chip">Delta Matrix</span>
+                </div>
+              </div>
+            </article>
+          </li>
+
+          <li class="reveal-item" data-scroll-reveal="true" data-from-y="48" data-t="180" data-f="26" data-delay="270">
+            <article class="portfolio-card" data-load-demo="detect:vehicle_depot.jpg" data-hover-spring="y:-8;scale:1.012;t:260;f:22;childSelector:.portfolio-card__badge;childRotate:45;childScale:1.08">
+              <img class="portfolio-card__bg" src="/demo/run_init_vehicle_depot.jpg" alt="" loading="lazy" />
+              <div class="portfolio-card__scrim"></div>
+              <div class="portfolio-card__meta">
+                <span>Ground Traffic &mdash; Alerting</span>
+                <span class="portfolio-card__badge">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg>
+                </span>
+              </div>
+              <div class="portfolio-card__body">
+                <h3 class="portfolio-card__title">Logistics Fleet Depot</h3>
+                <p class="portfolio-card__desc">Dense small and large vehicle clustering with automated congestion threshold alerts.</p>
+                <div class="portfolio-card__tags">
+                  <span class="tag-chip">small-vehicle</span>
+                  <span class="tag-chip">large-vehicle</span>
+                  <span class="tag-chip">Alert Rule</span>
+                </div>
+              </div>
+            </article>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 8. Services / Architecture (#services) -->
+    <section id="services" class="services-section">
+      <div class="shell services-shell">
+        <div class="eyebrow reveal-item" data-scroll-reveal="true" data-from-y="10">
+          <span class="eyebrow-dot"></span>
+          <span>Architecture</span>
+        </div>
+        <h2 class="services-h2" data-reveal="lines" data-delay="120">
+          <span class="line-clip"><span class="line-inner">What AeroSight runs</span></span>
+        </h2>
+
+        <ul>
+          <li class="service-li reveal-item" data-scroll-reveal="true" data-from-y="24" data-t="200" data-f="24" data-delay="0">
+            <button type="button" class="service-row" data-jump-tab="detect" data-hover-spring="bg:1;padL:2;padR:1.25;t:240;f:26;childSelector:.service-arrow;childX:5;childY:0">
+              <span class="service-idx">01</span>
+              <h3 class="service-title">Oriented Bounding Boxes</h3>
+              <p class="service-desc">8-coordinate rotated polygons fitting arbitrarily angled aerial targets across 15 DOTA classes.</p>
+              <span class="service-arrow">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg>
+              </span>
+            </button>
+          </li>
+
+          <li class="service-li reveal-item" data-scroll-reveal="true" data-from-y="24" data-t="200" data-f="24" data-delay="80">
+            <button type="button" class="service-row" data-jump-tab="detect" data-hover-spring="bg:1;padL:2;padR:1.25;t:240;f:26;childSelector:.service-arrow;childX:5;childY:0">
+              <span class="service-idx">02</span>
+              <h3 class="service-title">Sliding-Window Tiling</h3>
+              <p class="service-desc">1024&times;1024 overlapping slices with exact Shapely rotated polygon IoU suppression.</p>
+              <span class="service-arrow">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg>
+              </span>
+            </button>
+          </li>
+
+          <li class="service-li reveal-item" data-scroll-reveal="true" data-from-y="24" data-t="200" data-f="24" data-delay="160">
+            <button type="button" class="service-row" data-jump-tab="change" data-hover-spring="bg:1;padL:2;padR:1.25;t:240;f:26;childSelector:.service-arrow;childX:5;childY:0">
+              <span class="service-idx">03</span>
+              <h3 class="service-title">Bi-Temporal Change Engine</h3>
+              <p class="service-desc">Matches T0 and T1 detections to isolate new arrivals, departures, and class deltas.</p>
+              <span class="service-arrow">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg>
+              </span>
+            </button>
+          </li>
+
+          <li class="service-li reveal-item" data-scroll-reveal="true" data-from-y="24" data-t="200" data-f="24" data-delay="240">
+            <button type="button" class="service-row" data-jump-tab="metrics" data-hover-spring="bg:1;padL:2;padR:1.25;t:240;f:26;childSelector:.service-arrow;childX:5;childY:0">
+              <span class="service-idx">04</span>
+              <h3 class="service-title">Telemetry &amp; Alert Logs</h3>
+              <p class="service-desc">FastAPI + SQLite run persistence, congestion alerts, and real DOTA validation metrics.</p>
+              <span class="service-arrow">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg>
+              </span>
+            </button>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- 9. Stats (#metrics) -->
+    <section id="metrics" class="stats-section">
+      <div class="shell stats-shell">
+        <div class="stats-panel reveal-item" data-scroll-reveal="true" data-from-y="40" data-from-scale="0.99" data-t="180" data-f="26">
+          <div class="eyebrow eyebrow--light">
+            <span class="eyebrow-dot"></span>
+            <span>By the numbers</span>
+          </div>
+          <h2 class="stats-h2" data-reveal="lines" data-delay="120">
+            <span class="line-clip"><span class="line-inner">Proof in the weights, not the words.</span></span>
+          </h2>
+
+          <ul class="stats-grid">
+            <li class="reveal-item" data-scroll-reveal="true" data-from-y="20" data-t="200" data-f="24" data-delay="0">
+              <div class="stat-num"><span class="js-countup" data-stat-key="map50" data-target="71">0</span>%</div>
+              <div class="stat-label">mAP @ 0.50 (DOTA Val)</div>
+            </li>
+            <li class="reveal-item" data-scroll-reveal="true" data-from-y="20" data-t="200" data-f="24" data-delay="90">
+              <div class="stat-num"><span class="js-countup" data-stat-key="precision" data-target="85">0</span>%</div>
+              <div class="stat-label">Detection precision</div>
+            </li>
+            <li class="reveal-item" data-scroll-reveal="true" data-from-y="20" data-t="200" data-f="24" data-delay="180">
+              <div class="stat-num"><span class="js-countup" data-stat-key="classes" data-target="15">0</span></div>
+              <div class="stat-label">DOTA v1.0 classes</div>
+            </li>
+            <li class="reveal-item" data-scroll-reveal="true" data-from-y="20" data-t="200" data-f="24" data-delay="270">
+              <div class="stat-num"><span class="js-countup" data-stat-key="latency" data-target="353">0</span>ms</div>
+              <div class="stat-label">Avg inference latency</div>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 10. Footer -->
+  <footer class="site-footer">
+    <div class="shell footer-shell">
+      <div class="footer-cta">
+        <h2 class="footer-h2" data-reveal="lines" data-stagger="100">
+          <span class="line-clip"><span class="line-inner">Have a scene in mind?</span></span>
+          <span class="line-clip"><span class="line-inner">Let's scan it.</span></span>
+        </h2>
+
+        <span class="pill-btn-wrap" data-hover-spring="scale:1.04;t:320;f:18;childSelector:.pill-btn__icon;childX:2;childY:-2">
+          <button type="button" class="pill-btn pill-btn--light pill-btn--arrow" data-open-modal="true">
+            <span>Start a mission</span>
+            <span class="pill-btn__badge">
+              <span class="pill-btn__icon">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg>
+              </span>
+            </span>
+          </button>
+        </span>
+      </div>
+
+      <div class="footer-cols">
+        <div>
+          <div class="footer-brand">
+            <svg class="icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="11" y="11" width="26" height="26" rx="4" transform="rotate(24 24 24)"/>
+              <circle cx="24" cy="24" r="4" fill="currentColor" stroke="none"/>
+              <path d="M24 4v6M24 38v6M4 24h6M38 24h6"/>
+            </svg>
+            <span>AeroSight</span>
+          </div>
+          <p class="footer-tagline">An aerial surveillance studio combining tiled YOLO-OBB inference, rotated polygon NMS, and bi-temporal change analysis.</p>
+        </div>
+
+        <div>
+          <div class="footer-col-title">Platform</div>
+          <ul class="footer-links">
+            <li><button type="button" class="animated-link" data-scroll-to="about"><span class="animated-link__inner" data-hover-spring="x:4;opFrom:0.65;opTo:1;t:320;f:22">Overview</span></button></li>
+            <li><button type="button" class="animated-link" data-scroll-to="demo"><span class="animated-link__inner" data-hover-spring="x:4;opFrom:0.65;opTo:1;t:320;f:22">Live Demo</span></button></li>
+            <li><button type="button" class="animated-link" data-scroll-to="works"><span class="animated-link__inner" data-hover-spring="x:4;opFrom:0.65;opTo:1;t:320;f:22">Archive</span></button></li>
+            <li><button type="button" class="animated-link" data-open-modal="true"><span class="animated-link__inner" data-hover-spring="x:4;opFrom:0.65;opTo:1;t:320;f:22">Request Scan</span></button></li>
+          </ul>
+        </div>
+
+        <div>
+          <div class="footer-col-title">Pipeline</div>
+          <ul class="footer-links">
+            <li><button type="button" class="animated-link" data-jump-tab="detect"><span class="animated-link__inner" data-hover-spring="x:4;opFrom:0.65;opTo:1;t:320;f:22">OBB Detection</span></button></li>
+            <li><button type="button" class="animated-link" data-jump-tab="change"><span class="animated-link__inner" data-hover-spring="x:4;opFrom:0.65;opTo:1;t:320;f:22">Change Engine</span></button></li>
+            <li><button type="button" class="animated-link" data-jump-tab="metrics"><span class="animated-link__inner" data-hover-spring="x:4;opFrom:0.65;opTo:1;t:320;f:22">Confusion Matrix</span></button></li>
+            <li><button type="button" class="animated-link" data-scroll-to="services"><span class="animated-link__inner" data-hover-spring="x:4;opFrom:0.65;opTo:1;t:320;f:22">Polygon NMS</span></button></li>
+          </ul>
+        </div>
+
+        <div>
+          <div class="footer-col-title">Endpoints</div>
+          <ul class="footer-links">
+            <li><a class="animated-link" href="http://127.0.0.1:8088/docs" target="_blank" rel="noreferrer"><span class="animated-link__inner" data-hover-spring="x:4;opFrom:0.65;opTo:1;t:320;f:22">FastAPI Docs</span></a></li>
+            <li><a class="animated-link" href="/api/health" target="_blank" rel="noreferrer"><span class="animated-link__inner" data-hover-spring="x:4;opFrom:0.65;opTo:1;t:320;f:22">Health JSON</span></a></li>
+            <li><a class="animated-link" href="/api/metrics" target="_blank" rel="noreferrer"><span class="animated-link__inner" data-hover-spring="x:4;opFrom:0.65;opTo:1;t:320;f:22">Metrics JSON</span></a></li>
+            <li><a class="animated-link" href="/api/history" target="_blank" rel="noreferrer"><span class="animated-link__inner" data-hover-spring="x:4;opFrom:0.65;opTo:1;t:320;f:22">Run History</span></a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer-legal">
+        <span>&copy; 2025 AeroSight Surveillance Studio. Academic prototype.</span>
+        <div class="footer-legal-links">
+          <button type="button" class="animated-link" data-scroll-to="home"><span class="animated-link__inner" data-hover-spring="x:3;opFrom:0.7;opTo:1;t:320;f:22">Top</span></button>
+          <button type="button" class="animated-link" data-scroll-to="demo"><span class="animated-link__inner" data-hover-spring="x:3;opFrom:0.7;opTo:1;t:320;f:22">Demo</span></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer-watermark">AEROSIGHT</div>
+  </footer>
+
+  <!-- 11. NavMenu Overlay -->
+  <div id="navOverlay" class="nav-overlay" aria-hidden="true">
+    <div class="shell nav-overlay__top">
+      <div class="nav-overlay__brand">
+        <svg class="icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="11" y="11" width="26" height="26" rx="4" transform="rotate(24 24 24)"/>
+          <circle cx="24" cy="24" r="4" fill="currentColor" stroke="none"/>
+          <path d="M24 4v6M24 38v6M4 24h6M38 24h6"/>
+        </svg>
+        <span>AeroSight</span>
+      </div>
+      <button type="button" id="closeMenuBtn" class="nav-overlay__close" aria-label="Close menu">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4l16 16M20 4 4 20"/></svg>
+        <span>Close</span>
+      </button>
+    </div>
+
+    <nav class="shell nav-overlay__body" aria-label="Full screen navigation">
+      <ul class="nav-overlay__list">
+        <li>
+          <button type="button" class="nav-overlay__item" style="transition-delay:80ms" data-nav-target="home">
+            <span class="nav-overlay__idx">01</span>
+            <span class="nav-overlay__label">Home</span>
+          </button>
+        </li>
+        <li>
+          <button type="button" class="nav-overlay__item" style="transition-delay:125ms" data-nav-target="demo">
+            <span class="nav-overlay__idx">02</span>
+            <span class="nav-overlay__label">Live Demo</span>
+          </button>
+        </li>
+        <li>
+          <button type="button" class="nav-overlay__item" style="transition-delay:170ms" data-nav-target="services">
+            <span class="nav-overlay__idx">03</span>
+            <span class="nav-overlay__label">Architecture</span>
+          </button>
+        </li>
+        <li>
+          <button type="button" class="nav-overlay__item" style="transition-delay:215ms" data-nav-target="works">
+            <span class="nav-overlay__idx">04</span>
+            <span class="nav-overlay__label">Archive</span>
+          </button>
+        </li>
+        <li>
+          <button type="button" class="nav-overlay__item" style="transition-delay:260ms" data-nav-target="metrics">
+            <span class="nav-overlay__idx">05</span>
+            <span class="nav-overlay__label">Metrics</span>
+          </button>
+        </li>
+        <li>
+          <button type="button" class="nav-overlay__item" style="transition-delay:305ms" data-nav-modal="true">
+            <span class="nav-overlay__idx">06</span>
+            <span class="nav-overlay__label">Contact</span>
+          </button>
+        </li>
+      </ul>
+    </nav>
+
+    <div class="shell nav-overlay__bottom">
+      <span>Local time &mdash; <span class="js-clock-time">9:41am</span></span>
+      <button type="button" id="menuStartBtn" class="nav-overlay__cta">Launch Live Demo &rarr;</button>
+    </div>
+  </div>
+
+  <!-- 12. RequestModal -->
+  <div id="requestModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-hidden="true">
+    <div id="modalPanel" class="modal-panel">
+      <button type="button" id="closeModalBtn" class="modal-close" aria-label="Close modal">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4l16 16M20 4 4 20"/></svg>
+      </button>
+
+      <div id="modalFormWrap">
+        <div class="modal-head">
+          <div class="modal-eyebrow">
+            <span class="modal-eyebrow-dot"></span>
+            <span>Start a mission</span>
+          </div>
+          <h2 id="modalTitle" class="modal-h2">Tell us what you're monitoring.</h2>
+        </div>
+
+        <form id="requestForm" class="modal-form">
+          <label class="modal-field">
+            <span class="modal-field-label">Name</span>
+            <input class="modal-input" type="text" required placeholder="Your name" />
+          </label>
+          <label class="modal-field">
+            <span class="modal-field-label">Email</span>
+            <input class="modal-input" type="email" required placeholder="you@organization.com" />
+          </label>
+          <label class="modal-field">
+            <span class="modal-field-label">Mission Brief</span>
+            <textarea class="modal-input modal-textarea" rows="4" required placeholder="A few words about your aerial sector, resolution, and detection targets."></textarea>
+          </label>
+
+          <div class="modal-actions">
+            <span class="modal-note">We reply within one business day.</span>
+            <span class="pill-btn-wrap" data-hover-spring="scale:1.04;t:320;f:18;childSelector:.pill-btn__icon;childX:2;childY:-2">
+              <button type="submit" id="modalSubmitBtn" class="pill-btn pill-btn--dark pill-btn--arrow">
+                <span id="modalSubmitLabel">Send request</span>
+                <span class="pill-btn__badge">
+                  <span class="pill-btn__icon">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M8 7h9v9"/></svg>
+                  </span>
+                </span>
+              </button>
+            </span>
+          </div>
+        </form>
+      </div>
+
+      <div id="modalSuccess" class="modal-success">
+        <div class="modal-success__badge">
+          <svg class="icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="11" y="11" width="26" height="26" rx="4" transform="rotate(24 24 24)"/>
+            <circle cx="24" cy="24" r="4" fill="currentColor" stroke="none"/>
+            <path d="M24 4v6M24 38v6M4 24h6M38 24h6"/>
+          </svg>
+        </div>
+        <h2 class="modal-success__title">Request received</h2>
+        <p class="modal-success__desc">Thanks for reaching out &mdash; we'll get back to you within one business day.</p>
+        <span class="pill-btn-wrap" data-hover-spring="scale:1.04;t:320;f:18">
+          <button type="button" id="modalDoneBtn" class="pill-btn pill-btn--dark">Close</button>
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <script type="importmap">
+    { "imports": { "lenis": "https://unpkg.com/lenis@1.3.23/dist/lenis.mjs" } }
+  </script>
+  <script type="module">
+    let Lenis;
+    try {
+      const lenisSpecifier = 'lenis';
+      const mod = await import(/* @vite-ignore */ lenisSpecifier);
+      Lenis = mod.default;
+    } catch {
+      Lenis = class { raf() {} stop() {} start() {} };
+    }
+
+    /* ============================================================
+       API BASE RESOLUTION (works via Vite :5173, FastAPI :8000, or file://)
+       ============================================================ */
+    const API_BASE = (location.protocol === 'file:' || (location.port !== '5173' && location.port !== '8088'))
+      ? 'http://127.0.0.1:8088'
+      : '';
+
+    const apiUrl = (path) => `${API_BASE}${path}`;
+
+    /* ============================================================
+       ADAPTIVE GRID (>1920px scale-up)
+       ============================================================ */
+    function applyAdaptiveGrid() {
+      const FONT_BASE = 16, baseWidth = 1920, coef = 0.6666;
+      const w = window.innerWidth;
+      const widthReduction = ((baseWidth - w) / baseWidth) * 100;
+      const size = FONT_BASE - (FONT_BASE * (widthReduction * coef)) / 100;
+      if (size > FONT_BASE) {
+        document.documentElement.style.fontSize = size + 'px';
+      } else {
+        document.documentElement.style.removeProperty('font-size');
+      }
+    }
+    applyAdaptiveGrid();
+    window.addEventListener('resize', applyAdaptiveGrid);
+
+    /* ============================================================
+       LENIS SMOOTH SCROLL & SCROLL LOCK
+       ============================================================ */
+    window.scrollTo(0, 0);
+    const lenis = new Lenis({ smoothWheel: true });
+    function lenisRaf(t) {
+      lenis.raf(t);
+      requestAnimationFrame(lenisRaf);
+    }
+    requestAnimationFrame(lenisRaf);
+
+    let scrollEnabled = true;
+
+    function stopScroll() {
+      scrollEnabled = false;
+      lenis.stop();
+      const html = document.documentElement;
+      html.style.position = 'relative';
+      html.style.overflow = 'hidden';
+      html.style.height = '100%';
+    }
+
+    function startScroll() {
+      scrollEnabled = true;
+      const html = document.documentElement;
+      html.style.removeProperty('position');
+      html.style.removeProperty('overflow');
+      html.style.removeProperty('height');
+      lenis.start();
+    }
+
+    function scrollToId(id) {
+      const target = document.getElementById(id);
+      if (!target) return;
+      const wasEnabled = scrollEnabled;
+      scrollEnabled = false;
+      setTimeout(() => {
+        const top = target.getBoundingClientRect().top + window.pageYOffset;
+        window.scrollTo({ top, behavior: 'smooth' });
+        setTimeout(() => {
+          scrollEnabled = wasEnabled;
+        }, 100);
+      }, 50);
+    }
+
+    /* ============================================================
+       CRITICALLY-DAMPED SPRING ENGINE
+       ============================================================ */
+    const activeSprings = new WeakMap();
+
+    function animateSpring(el, fromState, toState, { tension = 210, friction = 26, delay = 0 } = {}, onApply, onDone) {
+      const prev = activeSprings.get(el);
+      if (prev) prev.cancelled = true;
+
+      const token = { cancelled: false };
+      activeSprings.set(el, token);
+
+      const keys = Object.keys(toState);
+      const state = {};
+      const vel = {};
+      keys.forEach((k) => {
+        state[k] = fromState[k] !== undefined ? fromState[k] : toState[k];
+        vel[k] = 0;
+      });
+
+      const startTime = performance.now() + delay;
+      let lastTime = startTime;
+
+      function step(now) {
+        if (token.cancelled) return;
+        if (now < startTime) {
+          requestAnimationFrame(step);
+          return;
+        }
+        const dt = Math.min((now - lastTime) / 1000, 0.032) || (1 / 60);
+        lastTime = now;
+        let settled = true;
+
+        for (const k of keys) {
+          const target = toState[k];
+          const x = state[k];
+          const v = vel[k];
+          const accel = tension * (target - x) - friction * v;
+          const nextV = v + accel * dt;
+          const nextX = x + nextV * dt;
+          vel[k] = nextV;
+          state[k] = nextX;
+          if (Math.abs(target - nextX) >= 0.001 || Math.abs(nextV) >= 0.001) {
+            settled = false;
+          }
+        }
+
+        if (settled) {
+          for (const k of keys) state[k] = toState[k];
+          onApply(state);
+          if (onDone) onDone();
+          return;
+        }
+        onApply(state);
+        requestAnimationFrame(step);
+      }
+
+      onApply(state);
+      requestAnimationFrame(step);
+      return token;
+    }
+
+    /* ============================================================
+       POINTER HOVER SPRINGS (Desktop only)
+       ============================================================ */
+    const canHover = window.matchMedia('(any-hover: hover)').matches || window.matchMedia('(hover: hover)').matches;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (canHover && !reducedMotion) {
+      document.querySelectorAll('[data-hover-spring]').forEach((el) => {
+        const spec = {};
+        el.dataset.hoverSpring.split(';').forEach((pair) => {
+          const idx = pair.indexOf(':');
+          if (idx > -1) spec[pair.slice(0, idx).trim()] = pair.slice(idx + 1).trim();
+        });
+
+        const t = Number(spec.t || 320);
+        const f = Number(spec.f || 18);
+        const from = {};
+        const to = {};
+
+        if (spec.scale !== undefined) { from.scale = 1; to.scale = Number(spec.scale); }
+        if (spec.x !== undefined) { from.x = 0; to.x = Number(spec.x); }
+        if (spec.y !== undefined) { from.y = 0; to.y = Number(spec.y); }
+        if (spec.opFrom !== undefined) { from.op = Number(spec.opFrom); to.op = Number(spec.opTo ?? 1); }
+        if (spec.bg !== undefined) { from.bg = 0; to.bg = 1; }
+        if (spec.padL !== undefined) { from.padL = 1.5; to.padL = Number(spec.padL); }
+        if (spec.padR !== undefined) { from.padR = 1.5; to.padR = Number(spec.padR); }
+
+        const cur = { ...from };
+
+        const applyMain = (s) => {
+          Object.assign(cur, s);
+          const parts = [];
+          if (s.x !== undefined || s.y !== undefined) parts.push(`translate3d(${s.x || 0}px, ${s.y || 0}px, 0)`);
+          if (s.scale !== undefined) parts.push(`scale(${s.scale})`);
+          if (parts.length) el.style.transform = parts.join(' ');
+          if (s.op !== undefined) el.style.opacity = s.op;
+          if (s.bg !== undefined) el.style.backgroundColor = `rgba(255, 255, 255, ${Math.max(0, Math.min(1, s.bg)) * 0.06})`;
+          if (s.padL !== undefined) el.style.paddingLeft = `${s.padL}rem`;
+          if (s.padR !== undefined) el.style.paddingRight = `${s.padR}rem`;
+        };
+
+        const childEl = spec.childSelector ? el.querySelector(spec.childSelector) : null;
+        const cFrom = {};
+        const cTo = {};
+        if (childEl) {
+          if (spec.childX !== undefined) { cFrom.x = 0; cTo.x = Number(spec.childX); }
+          if (spec.childY !== undefined) { cFrom.y = 0; cTo.y = Number(spec.childY); }
+          if (spec.childRotate !== undefined) { cFrom.rot = 0; cTo.rot = Number(spec.childRotate); }
+          if (spec.childScale !== undefined) { cFrom.scale = 1; cTo.scale = Number(spec.childScale); }
+        }
+        const cCur = { ...cFrom };
+        const applyChild = (s) => {
+          Object.assign(cCur, s);
+          const parts = [];
+          if (s.x !== undefined || s.y !== undefined) parts.push(`translate3d(${s.x || 0}px, ${s.y || 0}px, 0)`);
+          if (s.rot !== undefined) parts.push(`rotate(${s.rot}deg)`);
+          if (s.scale !== undefined) parts.push(`scale(${s.scale})`);
+          childEl.style.transform = parts.join(' ');
+        };
+
+        el.addEventListener('mouseenter', () => {
+          animateSpring(el, { ...cur }, to, { tension: t, friction: f }, applyMain);
+          if (childEl) animateSpring(childEl, { ...cCur }, cTo, { tension: t, friction: f }, applyChild);
+        });
+        el.addEventListener('mouseleave', () => {
+          animateSpring(el, { ...cur }, from, { tension: t, friction: f }, applyMain);
+          if (childEl) animateSpring(childEl, { ...cCur }, cFrom, { tension: t, friction: f }, applyChild);
+        });
+      });
+    }
+
+    /* ============================================================
+       TEXT REVEAL ENGINE (Line clip + Word stagger)
+       ============================================================ */
+    document.querySelectorAll('[data-reveal="lines"]').forEach((el) => {
+      const delay = Number(el.dataset.delay || 0);
+      const stagger = Number(el.dataset.stagger || 0);
+      el.querySelectorAll('.line-inner').forEach((inner, idx) => {
+        inner.style.transitionDelay = `${delay + idx * stagger}ms`;
+      });
+    });
+
+    document.querySelectorAll('[data-reveal="words"]').forEach((el) => {
+      const wordStagger = Number(el.dataset.wordStagger || 35);
+      let wordIndex = 0;
+
+      const wrapTextNodes = (node) => {
+        if (node.nodeType === Node.TEXT_NODE) {
+          const text = node.textContent;
+          if (!text.trim()) return;
+          const frag = document.createDocumentFragment();
+          const parts = text.split(/(\s+)/);
+          for (const part of parts) {
+            if (!part) continue;
+            if (/^\s+$/.test(part)) {
+              frag.appendChild(document.createTextNode(part));
+            } else {
+              const span = document.createElement('span');
+              span.className = 'word-inner';
+              span.style.transitionDelay = `${wordIndex * wordStagger}ms`;
+              span.textContent = part;
+              wordIndex++;
+              frag.appendChild(span);
+            }
+          }
+          node.parentNode.replaceChild(frag, node);
+        } else if (node.nodeType === Node.ELEMENT_NODE) {
+          Array.from(node.childNodes).forEach(wrapTextNodes);
+        }
+      };
+      Array.from(el.childNodes).forEach(wrapTextNodes);
+    });
+
+    /* ============================================================
+       SCROLL REVEAL HELPER
+       ============================================================ */
+    function runRevealItem(el) {
+      if (el.dataset.revealed === '1') return;
+      el.dataset.revealed = '1';
+
+      const fromY = Number(el.dataset.fromY || 0);
+      const fromScale = Number(el.dataset.fromScale || 1);
+      const targetOp = el.dataset.heroReveal === 'watermark' ? 0.42 : 1;
+      const tension = Number(el.dataset.t || (el.dataset.heroReveal === 'watermark' ? 120 : 210));
+      const friction = Number(el.dataset.f || (el.dataset.heroReveal === 'watermark' ? 30 : 26));
+      const delay = Number(el.dataset.delay || 0);
+
+      if (reducedMotion) {
+        el.style.opacity = targetOp;
+        el.style.transform = 'none';
+        return;
+      }
+
+      animateSpring(
+        el,
+        { op: 0, y: fromY, scale: fromScale },
+        { op: targetOp, y: 0, scale: 1 },
+        { tension, friction, delay },
+        (s) => {
+          el.style.opacity = s.op;
+          el.style.transform = `translate3d(0, ${s.y}px, 0) scale(${s.scale})`;
+        }
+      );
+    }
+
+    const scrollRevealObserver = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        const el = entry.target;
+        if (el.hasAttribute('data-hero-gate')) return; // gated on loader ready
+        if (el.hasAttribute('data-reveal')) {
+          el.classList.add('is-revealed');
+        } else {
+          runRevealItem(el);
+        }
+        scrollRevealObserver.unobserve(el);
+      });
+    }, { threshold: 0.12 });
+
+    document.querySelectorAll('[data-scroll-reveal="true"], [data-reveal]:not([data-hero-gate])').forEach((el) => {
+      scrollRevealObserver.observe(el);
+    });
+
+    /* ============================================================
+       1. PAGE LOADER (000 -> 100 over 1300ms, slide up, gate ready)
+       ============================================================ */
+    let ready = false;
+
+    function triggerReady() {
+      ready = true;
+      startScroll();
+
+      // Header entrance
+      const header = document.getElementById('siteHeader');
+      animateSpring(header, { op: 0, y: -14 }, { op: 1, y: 0 }, { tension: 210, friction: 26, delay: 150 }, (s) => {
+        header.style.opacity = s.op;
+        header.style.transform = `translate3d(0, ${s.y}px, 0)`;
+      });
+
+      // Hero gated reveals
+      document.querySelectorAll('[data-hero-gate="true"]').forEach((el) => {
+        el.classList.add('is-revealed');
+      });
+      document.querySelectorAll('[data-hero-reveal]').forEach((el) => {
+        if (el.dataset.heroReveal === 'watermark') {
+          el.dataset.delay = '300';
+          el.dataset.fromY = '20';
+        }
+        runRevealItem(el);
+      });
+    }
+
+    (function runPageLoader() {
+      const loader = document.getElementById('pageLoader');
+      const center = document.getElementById('loaderCenter');
+      const progressBlock = document.getElementById('loaderProgress');
+      const fill = document.getElementById('loaderFill');
+      const countEl = document.getElementById('loaderCount');
+
+      stopScroll();
+
+      if (reducedMotion) {
+        loader.remove();
+        triggerReady();
+        return;
+      }
+
+      const FILL_MS = 1300;
+      const start = performance.now();
+      const easeInOutCubic = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+      function tick(now) {
+        const t = Math.min(1, (now - start) / FILL_MS);
+        const pct = Math.round(easeInOutCubic(t) * 100);
+        fill.style.width = `${pct}%`;
+        countEl.textContent = String(pct).padStart(3, '0');
+
+        if (t < 1) {
+          requestAnimationFrame(tick);
+        } else {
+          // Exit slide + content fade
+          animateSpring(center, { op: 1, y: 0 }, { op: 0, y: -12 }, { tension: 260, friction: 26 }, (s) => {
+            center.style.opacity = s.op;
+            center.style.transform = `translate3d(0, ${s.y}px, 0)`;
+          });
+          animateSpring(progressBlock, { op: 1, y: 0 }, { op: 0, y: -12 }, { tension: 260, friction: 26 }, (s) => {
+            progressBlock.style.opacity = s.op;
+            progressBlock.style.transform = `translate3d(0, ${s.y}px, 0)`;
+          });
+          animateSpring(loader, { y: 0 }, { y: -100 }, { tension: 220, friction: 30 }, (s) => {
+            loader.style.transform = `translate3d(0, ${s.y}%, 0)`;
+          }, () => {
+            loader.remove();
+            triggerReady();
+          });
+        }
+      }
+      requestAnimationFrame(tick);
+    })();
+
+    /* ============================================================
+       LIVE LOCAL CLOCK (updates every 1s)
+       ============================================================ */
+    const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+    function updateClock() {
+      const now = new Date();
+      const hrs = now.getHours();
+      const h12 = hrs % 12 || 12;
+      const mins = String(now.getMinutes()).padStart(2, '0');
+      const meridiem = hrs >= 12 ? 'pm' : 'am';
+      const timeStr = `${h12}:${mins}${meridiem}`;
+      const dateStr = `${now.getDate()} ${MONTHS[now.getMonth()]}, ${now.getFullYear()}`;
+      document.querySelectorAll('.js-clock-time').forEach((el) => { el.textContent = timeStr; });
+      document.querySelectorAll('.js-clock-date').forEach((el) => { el.textContent = dateStr; });
+    }
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    /* ============================================================
+       LIQUID REVEAL ENGINE (reusable for Hero & Demo Brush View)
+       ============================================================ */
+    function createLiquidReveal({ container, canvas, getAfterSrc }) {
+      if (reducedMotion || !canvas || !container) return { setAfter: () => {}, destroy: () => {} };
+      const ctx = canvas.getContext('2d');
+      const coverCanvas = document.createElement('canvas');
+      const coverCtx = coverCanvas.getContext('2d');
+      const brushCanvas = document.createElement('canvas');
+      const brushCtx = brushCanvas.getContext('2d');
+
+      const brushRadius = 143;
+      const decay = 0.016;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      let width = 0, height = 0, radius = brushRadius * dpr, diam = Math.ceil(radius * 2);
+      let afterImg = new Image();
+      let imgLoaded = false;
+
+      let points = [];
+      let lastPt = null;
+      let idle = 121;
+      let running = true;
+      let enabled = true;
+
+      function rebuildCover() {
+        if (!imgLoaded || !width || !height) return;
+        coverCanvas.width = width;
+        coverCanvas.height = height;
+        const iw = afterImg.naturalWidth || 1;
+        const ih = afterImg.naturalHeight || 1;
+        const scale = Math.max(width / iw, height / ih);
+        const dw = iw * scale;
+        const dh = ih * scale;
+        const dx = (width - dw) / 2;
+        const dy = (height - dh) / 2;
+        coverCtx.clearRect(0, 0, width, height);
+        coverCtx.drawImage(afterImg, dx, dy, dw, dh);
+      }
+
+      function resize() {
+        const rect = container.getBoundingClientRect();
+        width = Math.max(1, Math.round(rect.width * dpr));
+        height = Math.max(1, Math.round(rect.height * dpr));
+        canvas.width = width;
+        canvas.height = height;
+        radius = brushRadius * dpr;
+        diam = Math.ceil(radius * 2);
+        brushCanvas.width = diam;
+        brushCanvas.height = diam;
+        rebuildCover();
+      }
+
+      const ro = new ResizeObserver(resize);
+      ro.observe(container);
+      resize();
+
+      function loadSrc(src) {
+        imgLoaded = false;
+        afterImg = new Image();
+        if (src.startsWith('http') && !src.startsWith(location.origin)) {
+          afterImg.crossOrigin = 'anonymous';
+        }
+        afterImg.onload = () => {
+          imgLoaded = true;
+          rebuildCover();
+        };
+        afterImg.src = src;
+      }
+      loadSrc(getAfterSrc());
+
+      function stamp(x, y) {
+        if (!imgLoaded) return;
+        const c = diam / 2;
+        brushCtx.clearRect(0, 0, diam, diam);
+        brushCtx.globalCompositeOperation = 'source-over';
+        const grad = brushCtx.createRadialGradient(c, c, 0, c, c, radius);
+        grad.addColorStop(0, 'rgba(255,255,255,1)');
+        grad.addColorStop(0.55, 'rgba(255,255,255,0.82)');
+        grad.addColorStop(1, 'rgba(255,255,255,0)');
+        brushCtx.fillStyle = grad;
+        brushCtx.fillRect(0, 0, diam, diam);
+
+        brushCtx.globalCompositeOperation = 'source-in';
+        brushCtx.drawImage(coverCanvas, x - c, y - c, diam, diam, 0, 0, diam, diam);
+
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.drawImage(brushCanvas, x - c, y - c);
+      }
+
+      function handlePointer(e) {
+        if (!enabled || !imgLoaded) return;
+        const rect = container.getBoundingClientRect();
+        const x = (e.clientX - rect.left) * dpr;
+        const y = (e.clientY - rect.top) * dpr;
+        if (x < -radius || y < -radius || x > width + radius || y > height + radius) {
+          lastPt = null;
+          return;
+        }
+        if (lastPt) {
+          const dx = x - lastPt.x;
+          const dy = y - lastPt.y;
+          const dist = Math.hypot(dx, dy);
+          const step = Math.max(radius * 0.3, 1);
+          const n = Math.min(Math.ceil(dist / step), 60);
+          for (let i = 1; i <= n; i++) {
+            points.push({ x: lastPt.x + (dx * i) / n, y: lastPt.y + (dy * i) / n });
+          }
+        } else {
+          points.push({ x, y });
+        }
+        lastPt = { x, y };
+      }
+
+      window.addEventListener('pointermove', handlePointer, { passive: true });
+      window.addEventListener('mousemove', handlePointer, { passive: true });
+
+      function tick() {
+        if (!running) return;
+        if (!enabled) {
+          requestAnimationFrame(tick);
+          return;
+        }
+        const drawing = points.length > 0;
+        if (drawing) {
+          idle = 0;
+        } else {
+          idle++;
+        }
+
+        if (idle <= 120) {
+          const fade = drawing ? decay : Math.min(decay + idle * 0.004, 0.5);
+          ctx.globalCompositeOperation = 'destination-out';
+          ctx.fillStyle = `rgba(0,0,0,${fade})`;
+          ctx.fillRect(0, 0, width, height);
+
+          if (drawing) {
+            for (const pt of points) stamp(pt.x, pt.y);
+            points.length = 0;
+          }
+          if (idle === 120) {
+            ctx.clearRect(0, 0, width, height);
+          }
+        }
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+
+      return {
+        setAfter: (src) => loadSrc(src),
+        setEnabled: (flag) => {
+          enabled = flag;
+          if (!flag) ctx.clearRect(0, 0, width, height);
+        },
+        destroy: () => { running = false; ro.disconnect(); }
+      };
+    }
+
+    // Hero LiquidReveal: low-noise shoreline aerial capture underneath, YOLO-OBB annotated detections painted on cursor trail
+    createLiquidReveal({
+      container: document.getElementById('heroLiquid'),
+      canvas: document.getElementById('heroLiquidCanvas'),
+      getAfterSrc: () => '/demo/hero_clean_obb.jpg',
+    });
+
+    /* ============================================================
+       HERO CAROUSEL CARD
+       ============================================================ */
+    const heroSlides = [
+      { caption: 'Oriented Boxes', title: '8-point rotated OBB.' },
+      { caption: 'Tiled Inference', title: '1024px sliding window.' },
+      { caption: 'Change Detection', title: 'Bi-temporal delta.' }
+    ];
+    let heroIdx = 0;
+    const heroSlideEl = document.getElementById('heroCardSlide');
+    const heroCaptionEl = document.getElementById('heroCardCaption');
+    const heroTitleEl = document.getElementById('heroCardTitle');
+    const heroDots = document.querySelectorAll('#heroCardDots .hero-card__dot');
+
+    function setHeroSlide(step) {
+      const n = heroSlides.length;
+      heroIdx = (heroIdx + step + n) % n;
+      const dir = step >= 0 ? 1 : -1;
+
+      heroDots.forEach((d, i) => d.classList.toggle('is-active', i === heroIdx));
+      if (reducedMotion) {
+        heroCaptionEl.textContent = heroSlides[heroIdx].caption;
+        heroTitleEl.textContent = heroSlides[heroIdx].title;
+        return;
+      }
+
+      animateSpring(heroSlideEl, { op: 1, y: 0 }, { op: 0, y: -14 * dir }, { tension: 300, friction: 28 }, (s) => {
+        heroSlideEl.style.opacity = s.op;
+        heroSlideEl.style.transform = `translate3d(0, ${s.y}px, 0)`;
+      }, () => {
+        heroCaptionEl.textContent = heroSlides[heroIdx].caption;
+        heroTitleEl.textContent = heroSlides[heroIdx].title;
+        animateSpring(heroSlideEl, { op: 0, y: 14 * dir }, { op: 1, y: 0 }, { tension: 300, friction: 28 }, (s) => {
+          heroSlideEl.style.opacity = s.op;
+          heroSlideEl.style.transform = `translate3d(0, ${s.y}px, 0)`;
+        });
+      });
+    }
+
+    document.getElementById('heroCardPrev').addEventListener('click', (e) => { e.stopPropagation(); setHeroSlide(-1); });
+    document.getElementById('heroCardNext').addEventListener('click', (e) => { e.stopPropagation(); setHeroSlide(1); });
+    document.getElementById('heroCardRow').addEventListener('click', () => setHeroSlide(1));
+
+    /* ============================================================
+       NAV MENU OVERLAY
+       ============================================================ */
+    const navOverlay = document.getElementById('navOverlay');
+    const openMenuBtn = document.getElementById('openMenuBtn');
+    const closeMenuBtn = document.getElementById('closeMenuBtn');
+
+    function openNavMenu() {
+      stopScroll();
+      navOverlay.classList.add('is-mounted');
+      navOverlay.setAttribute('aria-hidden', 'false');
+      openMenuBtn.setAttribute('aria-expanded', 'true');
+      requestAnimationFrame(() => navOverlay.classList.add('is-open'));
+      animateSpring(navOverlay, { op: 0 }, { op: 1 }, { tension: 280, friction: 32 }, (s) => {
+        navOverlay.style.opacity = s.op;
+      });
+    }
+
+    function closeNavMenu(cb) {
+      navOverlay.classList.remove('is-open');
+      navOverlay.setAttribute('aria-hidden', 'true');
+      openMenuBtn.setAttribute('aria-expanded', 'false');
+      animateSpring(navOverlay, { op: 1 }, { op: 0 }, { tension: 280, friction: 32 }, (s) => {
+        navOverlay.style.opacity = s.op;
+      }, () => {
+        navOverlay.classList.remove('is-mounted');
+        startScroll();
+        if (cb) cb();
+      });
+    }
+
+    openMenuBtn.addEventListener('click', openNavMenu);
+    closeMenuBtn.addEventListener('click', () => closeNavMenu());
+    document.getElementById('menuStartBtn').addEventListener('click', () => closeNavMenu(() => scrollToId('demo')));
+
+    document.querySelectorAll('[data-nav-target]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.navTarget;
+        closeNavMenu(() => scrollToId(id));
+      });
+    });
+    document.querySelectorAll('[data-nav-modal]').forEach((btn) => {
+      btn.addEventListener('click', () => closeNavMenu(openRequestModal));
+    });
+
+    /* ============================================================
+       REQUEST MODAL (Stubbed submit)
+       ============================================================ */
+    const modalBackdrop = document.getElementById('requestModal');
+    const modalPanel = document.getElementById('modalPanel');
+    const modalFormWrap = document.getElementById('modalFormWrap');
+    const modalSuccess = document.getElementById('modalSuccess');
+    const requestForm = document.getElementById('requestForm');
+    const modalSubmitBtn = document.getElementById('modalSubmitBtn');
+    const modalSubmitLabel = document.getElementById('modalSubmitLabel');
+    let modalOpen = false;
+
+    function openRequestModal() {
+      modalOpen = true;
+      stopScroll();
+      modalBackdrop.classList.add('is-mounted');
+      modalBackdrop.setAttribute('aria-hidden', 'false');
+      animateSpring(modalBackdrop, { op: 0 }, { op: 1 }, { tension: 260, friction: 30 }, (s) => {
+        modalBackdrop.style.opacity = s.op;
+      });
+      animateSpring(modalPanel, { op: 0, y: 28 }, { op: 1, y: 0 }, { tension: 260, friction: 30 }, (s) => {
+        modalPanel.style.opacity = s.op;
+        modalPanel.style.transform = `translate3d(0, ${s.y}px, 0)`;
+      });
+    }
+
+    function closeRequestModal() {
+      if (!modalOpen) return;
+      modalOpen = false;
+      modalBackdrop.setAttribute('aria-hidden', 'true');
+      animateSpring(modalBackdrop, { op: 1 }, { op: 0 }, { tension: 260, friction: 30 }, (s) => {
+        modalBackdrop.style.opacity = s.op;
+      });
+      animateSpring(modalPanel, { op: 1, y: 0 }, { op: 0, y: 18 }, { tension: 260, friction: 30 }, (s) => {
+        modalPanel.style.opacity = s.op;
+        modalPanel.style.transform = `translate3d(0, ${s.y}px, 0)`;
+      }, () => {
+        modalBackdrop.classList.remove('is-mounted');
+        startScroll();
+        setTimeout(() => {
+          requestForm.reset();
+          modalSubmitBtn.disabled = false;
+          modalSubmitLabel.textContent = 'Send request';
+          modalFormWrap.style.display = 'block';
+          modalSuccess.classList.remove('is-visible');
+        }, 300);
+      });
+    }
+
+    document.querySelectorAll('[data-open-modal="true"]').forEach((btn) => btn.addEventListener('click', openRequestModal));
+    document.getElementById('closeModalBtn').addEventListener('click', closeRequestModal);
+    document.getElementById('modalDoneBtn').addEventListener('click', closeRequestModal);
+    modalBackdrop.addEventListener('click', (e) => {
+      if (e.target === modalBackdrop) closeRequestModal();
+    });
+    modalPanel.addEventListener('click', (e) => e.stopPropagation());
+
+    requestForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      modalSubmitBtn.disabled = true;
+      modalSubmitLabel.textContent = 'Sending\u2026';
+      setTimeout(() => {
+        modalFormWrap.style.display = 'none';
+        modalSuccess.classList.add('is-visible');
+      }, 450);
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (navOverlay.classList.contains('is-mounted')) closeNavMenu();
+        if (modalOpen) closeRequestModal();
+      }
+    });
+
+    /* ============================================================
+       SMOOTH SCROLL BUTTONS
+       ============================================================ */
+    document.querySelectorAll('[data-scroll-to]').forEach((btn) => {
+      btn.addEventListener('click', () => scrollToId(btn.dataset.scrollTo));
+    });
+
+    /* ============================================================
+       STATS SCROLL COUNT-UP (start:"top bottom" -> end:"center center", ~30ms throttle)
+       ============================================================ */
+    const countUpEls = Array.from(document.querySelectorAll('.js-countup'));
+    let lastCountTick = 0;
+
+    function updateCountUps() {
+      const now = performance.now();
+      if (now - lastCountTick < 30) return;
+      lastCountTick = now;
+
+      const vh = window.innerHeight || 1;
+      const startY = vh;       // element top hits viewport bottom
+      const endY = vh * 0.72;  // reaches 100% cleanly once comfortably visible
+
+      for (const el of countUpEls) {
+        const target = Number(el.dataset.target || 0);
+        const rect = el.getBoundingClientRect();
+        const progress = Math.max(0, Math.min(1, (startY - rect.top) / (startY - endY)));
+        el.textContent = String(Math.round(progress * target));
+      }
+    }
+    window.addEventListener('scroll', updateCountUps, { passive: true });
+    updateCountUps();
+
+    /* ============================================================
+       AEROSIGHT LIVE DEMO WORKSPACE LOGIC
+       ============================================================ */
+    const DOTA_CLASSES = [
+      'plane', 'ship', 'storage-tank', 'baseball-diamond', 'tennis-court',
+      'basketball-court', 'ground-track-field', 'harbor', 'bridge', 'large-vehicle',
+      'small-vehicle', 'helicopter', 'roundabout', 'soccer-ball-field', 'swimming-pool'
+    ];
+
+    const demoState = {
+      selectedSample: 'P0053.jpg',
+      selectedFile: null,
+      originalPreviewUrl: '/demo/P0053.jpg',
+      annotatedUrl: '/demo/run_init_aircraft_runway.jpg',
+      detView: 'annotated',
+      selectedClasses: new Set(),
+      beforeSample: 'P0003.jpg',
+      afterSample: 'P0053.jpg',
+      beforeFile: null,
+      afterFile: null,
+      changeResult: null,
+      changeView: 'comparison',
+      samples: [],
+      backendOnline: false,
+    };
+
+    // Brush Reveal inside Detection Stage
+    const detectBrush = createLiquidReveal({
+      container: document.getElementById('detectStage'),
+      canvas: document.getElementById('detectBrushCanvas'),
+      getAfterSrc: () => demoState.annotatedUrl,
+    });
+    detectBrush.setEnabled(false);
+
+    // Tab switching
+    function switchDemoTab(tabName) {
+      document.querySelectorAll('.demo-tab').forEach((t) => {
+        const active = t.dataset.demoTab === tabName;
+        t.classList.toggle('is-active', active);
+        t.setAttribute('aria-selected', String(active));
+      });
+      document.querySelectorAll('.demo-pane').forEach((p) => {
+        p.classList.toggle('is-active', p.id === `pane-${tabName}`);
+      });
+      if (tabName === 'metrics') loadMetricsAndTelemetry();
+    }
+
+    document.querySelectorAll('.demo-tab').forEach((btn) => {
+      btn.addEventListener('click', () => switchDemoTab(btn.dataset.demoTab));
+    });
+    document.querySelectorAll('[data-jump-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        switchDemoTab(btn.dataset.jumpTab);
+        scrollToId('demo');
+      });
+    });
+
+    // Class Filter Chips
+    const classFilterChipsEl = document.getElementById('classFilterChips');
+    function renderClassChips() {
+      classFilterChipsEl.innerHTML = '';
+      DOTA_CLASSES.forEach((cls) => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'class-chip' + (demoState.selectedClasses.has(cls) ? ' is-active' : '');
+        chip.textContent = cls;
+        chip.addEventListener('click', () => {
+          if (demoState.selectedClasses.has(cls)) demoState.selectedClasses.delete(cls);
+          else demoState.selectedClasses.add(cls);
+          renderClassChips();
+        });
+        classFilterChipsEl.appendChild(chip);
+      });
+    }
+    renderClassChips();
+
+    document.getElementById('clearClassesBtn').addEventListener('click', () => {
+      demoState.selectedClasses.clear();
+      renderClassChips();
+    });
+
+    // Sliders
+    const confSlider = document.getElementById('confSlider');
+    const iouSlider = document.getElementById('iouSlider');
+    const changeConfSlider = document.getElementById('changeConfSlider');
+    confSlider.addEventListener('input', () => { document.getElementById('confVal').textContent = Number(confSlider.value).toFixed(2); });
+    iouSlider.addEventListener('input', () => { document.getElementById('iouVal').textContent = Number(iouSlider.value).toFixed(2); });
+    changeConfSlider.addEventListener('input', () => { document.getElementById('changeConfVal').textContent = Number(changeConfSlider.value).toFixed(2); });
+
+    // Detection view switcher
+    const detectStageImg = document.getElementById('detectStageImg');
+    const detectBrushCanvas = document.getElementById('detectBrushCanvas');
+
+    function updateDetectStageDisplay() {
+      document.querySelectorAll('[data-det-view]').forEach((b) => {
+        b.classList.toggle('is-active', b.dataset.detView === demoState.detView);
+      });
+      if (demoState.detView === 'annotated') {
+        detectBrush.setEnabled(false);
+        detectBrushCanvas.style.display = 'none';
+        detectStageImg.src = demoState.annotatedUrl;
+      } else if (demoState.detView === 'original') {
+        detectBrush.setEnabled(false);
+        detectBrushCanvas.style.display = 'none';
+        detectStageImg.src = demoState.originalPreviewUrl;
+      } else {
+        detectStageImg.src = demoState.originalPreviewUrl;
+        detectBrushCanvas.style.display = 'block';
+        detectBrush.setAfter(demoState.annotatedUrl);
+        detectBrush.setEnabled(true);
+      }
+    }
+
+    document.querySelectorAll('[data-det-view]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        demoState.detView = btn.dataset.detView;
+        updateDetectStageDisplay();
+      });
+    });
+
+    // File upload for Detection
+    document.getElementById('detectFileInput').addEventListener('change', (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      demoState.selectedFile = f;
+      demoState.selectedSample = null;
+      demoState.originalPreviewUrl = URL.createObjectURL(f);
+      demoState.annotatedUrl = demoState.originalPreviewUrl;
+      demoState.detView = 'original';
+      document.getElementById('selectedSceneLabel').textContent = f.name;
+      document.getElementById('detectFileLabel').textContent = `Uploaded: ${f.name}`;
+      document.querySelectorAll('.sample-thumb').forEach((t) => t.classList.remove('is-selected'));
+      updateDetectStageDisplay();
+    });
+
+    // Populate Samples (prioritizing val folder scenes for accurate demos)
+    const curatedFallbackSamples = [
+      { filename: 'P0053.jpg', url: '/demo/P0053.jpg' },
+      { filename: 'P0003.jpg', url: '/demo/P0003.jpg' },
+      { filename: 'P0004.jpg', url: '/demo/P0004.jpg' },
+      { filename: 'P0007.jpg', url: '/demo/P0007.jpg' },
+      { filename: 'P0047.jpg', url: '/demo/P0047.jpg' },
+      { filename: 'P0056.jpg', url: '/demo/P0056.jpg' },
+      { filename: 'P0019.jpg', url: '/demo/P0019.jpg' },
+      { filename: 'P0027.jpg', url: '/demo/P0027.jpg' },
+      { filename: 'P0060.jpg', url: '/demo/P0060.jpg' },
+      { filename: 'P0075.jpg', url: '/demo/P0075.jpg' },
+      { filename: 'P0000.jpg', url: '/demo/P0000.jpg' },
+      { filename: 'P0001.jpg', url: '/demo/P0001.jpg' }
+    ];
+
+    const STATIC_DEMO_PRESETS = {
+      'aircraft_runway.jpg': {
+        annotated: '/demo/run_init_aircraft_runway.jpg',
+        total_detections: 114,
+        latency_ms: 210.4,
+        model_name: 'yolov8n-obb.pt',
+        alert_triggered: true,
+        counts: { 'ship': 79, 'small-vehicle': 30, 'large-vehicle': 4, 'harbor': 1 },
+      },
+      'P0053.jpg': {
+        annotated: '/demo/run_init_aircraft_runway.jpg',
+        total_detections: 114,
+        latency_ms: 210.4,
+        model_name: 'yolov8n-obb.pt',
+        alert_triggered: true,
+        counts: { 'ship': 79, 'small-vehicle': 30, 'large-vehicle': 4, 'harbor': 1 },
+      },
+      'airport_hangar.jpg': {
+        annotated: '/demo/run_init_airport_hangar.jpg',
+        total_detections: 57,
+        latency_ms: 142.0,
+        model_name: 'yolov8n-obb.pt',
+        alert_triggered: true,
+        counts: { 'large-vehicle': 38, 'small-vehicle': 18, 'bridge': 1 },
+      },
+      'P0003.jpg': {
+        annotated: '/demo/run_init_airport_hangar.jpg',
+        total_detections: 57,
+        latency_ms: 142.0,
+        model_name: 'yolov8n-obb.pt',
+        alert_triggered: true,
+        counts: { 'large-vehicle': 38, 'small-vehicle': 18, 'bridge': 1 },
+      },
+      'harbor_dock.jpg': {
+        annotated: '/demo/run_init_harbor_dock.jpg',
+        total_detections: 216,
+        latency_ms: 245.0,
+        model_name: 'yolov8n-obb.pt',
+        alert_triggered: true,
+        counts: { 'large-vehicle': 148, 'small-vehicle': 68 },
+      },
+      'P0007.jpg': {
+        annotated: '/demo/run_init_harbor_dock.jpg',
+        total_detections: 216,
+        latency_ms: 245.0,
+        model_name: 'yolov8n-obb.pt',
+        alert_triggered: true,
+        counts: { 'large-vehicle': 148, 'small-vehicle': 68 },
+      },
+      'vehicle_depot.jpg': {
+        annotated: '/demo/run_init_vehicle_depot.jpg',
+        total_detections: 74,
+        latency_ms: 118.0,
+        model_name: 'yolov8n-obb.pt',
+        alert_triggered: true,
+        counts: { 'large-vehicle': 50, 'small-vehicle': 24 },
+      },
+      'P0004.jpg': {
+        annotated: '/demo/run_init_vehicle_depot.jpg',
+        total_detections: 74,
+        latency_ms: 118.0,
+        model_name: 'yolov8n-obb.pt',
+        alert_triggered: true,
+        counts: { 'large-vehicle': 50, 'small-vehicle': 24 },
+      },
+      'P0047.jpg': {
+        annotated: '/demo/P0047.jpg',
+        total_detections: 6,
+        latency_ms: 140.0,
+        model_name: 'yolov8n-obb.pt',
+        alert_triggered: false,
+        counts: { 'baseball-diamond': 3, 'soccer-ball-field': 2, 'ground-track-field': 1 },
+      },
+      'P0056.jpg': {
+        annotated: '/demo/P0056.jpg',
+        total_detections: 25,
+        latency_ms: 130.0,
+        model_name: 'yolov8n-obb.pt',
+        alert_triggered: true,
+        counts: { 'large-vehicle': 18, 'small-vehicle': 7 },
+      },
+      'P0019.jpg': {
+        annotated: '/demo/P0019.jpg',
+        total_detections: 33,
+        latency_ms: 480.0,
+        model_name: 'yolov8n-obb.pt',
+        alert_triggered: false,
+        counts: { 'harbor': 33 },
+      },
+      'P0027.jpg': {
+        annotated: '/demo/P0027.jpg',
+        total_detections: 28,
+        latency_ms: 210.0,
+        model_name: 'yolov8n-obb.pt',
+        alert_triggered: false,
+        counts: { 'harbor': 28 },
+      },
+      'P0060.jpg': {
+        annotated: '/demo/P0060.jpg',
+        total_detections: 151,
+        latency_ms: 410.0,
+        model_name: 'yolov8n-obb.pt',
+        alert_triggered: false,
+        counts: { 'swimming-pool': 150, 'bridge': 1 },
+      },
+      'P0075.jpg': {
+        annotated: '/demo/P0075.jpg',
+        total_detections: 2,
+        latency_ms: 95.0,
+        model_name: 'yolov8n-obb.pt',
+        alert_triggered: false,
+        counts: { 'roundabout': 1, 'swimming-pool': 1 },
+      },
+    };
+
+    const STATIC_METRICS_FALLBACK = {
+      mAP50: 0.705,
+      mAP50_95: 0.4935,
+      precision: 0.850,
+      recall: 0.636,
+      per_class_ap: {
+        'roundabout': 1.0,
+        'large-vehicle': 0.9167,
+        'baseball-diamond': 0.8571,
+        'harbor': 0.8409,
+        'ground-track-field': 0.7692,
+        'small-vehicle': 0.6979,
+        'swimming-pool': 0.654,
+        'ship': 0.5469,
+        'soccer-ball-field': 0.5,
+        'bridge': 0.0,
+      },
+    };
+
+    const localSampleFiles = new Set([
+      'aircraft_runway.jpg', 'airport_hangar.jpg', 'harbor_dock.jpg',
+      'vehicle_depot.jpg', 'urban_complex.jpg', 'aerial_surveillance_wide.jpg',
+      'P0000.jpg', 'P0001.jpg', 'P0003.jpg', 'P0004.jpg', 'P0007.jpg', 'P0018.jpg',
+      'P0019.jpg', 'P0027.jpg', 'P0047.jpg', 'P0053.jpg', 'P0056.jpg', 'P0060.jpg', 'P0075.jpg',
+      'change_t0.jpg', 'change_t1.jpg'
+    ]);
+    const resolveSampleImg = (s) => localSampleFiles.has(s.filename) ? `/demo/${s.filename}` : apiUrl(s.url);
+
+    function renderSamples(list) {
+      demoState.samples = list;
+      const strip = document.getElementById('sampleStrip');
+      const beforeSel = document.getElementById('beforeSampleSelect');
+      const afterSel = document.getElementById('afterSampleSelect');
+
+      strip.innerHTML = '';
+      beforeSel.innerHTML = '';
+      afterSel.innerHTML = '';
+
+      list.slice(0, 12).forEach((s) => {
+        const imgSrc = resolveSampleImg(s);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'sample-thumb' + (demoState.selectedSample === s.filename ? ' is-selected' : '');
+        btn.innerHTML = `<img src="${imgSrc}" alt="${s.filename}" loading="lazy" /><span class="sample-thumb__name">${s.filename.replace('.jpg','')}</span>`;
+        btn.addEventListener('click', () => {
+          demoState.selectedSample = s.filename;
+          demoState.selectedFile = null;
+          demoState.originalPreviewUrl = imgSrc;
+          const preset = STATIC_DEMO_PRESETS[s.filename];
+          demoState.annotatedUrl = preset ? preset.annotated : imgSrc;
+          demoState.detView = preset ? 'annotated' : 'original';
+          document.getElementById('selectedSceneLabel').textContent = s.filename;
+          document.getElementById('detectFileLabel').textContent = 'Upload custom aerial image (.jpg / .png)';
+          document.querySelectorAll('.sample-thumb').forEach((t) => t.classList.remove('is-selected'));
+          btn.classList.add('is-selected');
+          updateDetectStageDisplay();
+        });
+        strip.appendChild(btn);
+      });
+
+      list.forEach((s) => {
+        const opt1 = document.createElement('option');
+        opt1.value = s.filename;
+        opt1.textContent = s.filename;
+        if (s.filename === demoState.beforeSample) opt1.selected = true;
+        beforeSel.appendChild(opt1);
+
+        const opt2 = document.createElement('option');
+        opt2.value = s.filename;
+        opt2.textContent = s.filename;
+        if (s.filename === demoState.afterSample) opt2.selected = true;
+        afterSel.appendChild(opt2);
+      });
+    }
+    renderSamples(curatedFallbackSamples);
+
+    // Run OBB Detection
+    async function runObbDetection() {
+      const errEl = document.getElementById('detectError');
+      const loadingEl = document.getElementById('detectLoading');
+      const btn = document.getElementById('runDetectBtn');
+      const lbl = document.getElementById('runDetectLabel');
+
+      errEl.style.display = 'none';
+      if (!demoState.selectedFile && !demoState.selectedSample) {
+        errEl.textContent = 'Select a sample scene or upload an aerial image first.';
+        errEl.style.display = 'block';
+        return;
+      }
+
+      btn.disabled = true;
+      lbl.textContent = 'Running OBB Inference\u2026';
+      loadingEl.style.display = 'flex';
+
+      try {
+        const fd = new FormData();
+        if (demoState.selectedFile) fd.append('file', demoState.selectedFile);
+        else fd.append('sample_filename', demoState.selectedSample);
+        fd.append('conf', confSlider.value);
+        fd.append('iou', iouSlider.value);
+        if (demoState.selectedClasses.size > 0) {
+          fd.append('classes', Array.from(demoState.selectedClasses).join(','));
+        }
+
+        const res = await fetch(apiUrl('/api/detect'), { method: 'POST', body: fd });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({ detail: `HTTP ${res.status}` }));
+          throw new Error(err.detail || 'Detection request failed');
+        }
+        const data = await res.json();
+
+        demoState.annotatedUrl = data.annotated_image_base64;
+        demoState.detView = 'annotated';
+        updateDetectStageDisplay();
+
+        document.getElementById('detTotalVal').textContent = String(data.total_detections);
+        document.getElementById('detLatencyVal').textContent = `${data.latency_ms}ms`;
+        document.getElementById('detModelVal').textContent = data.model_name;
+        document.getElementById('detAlertVal').textContent = data.alert_triggered ? 'Alert Triggered' : 'Normal';
+        document.getElementById('detAlertVal').style.color = data.alert_triggered ? '#f87171' : '#4ade80';
+
+        const dlBtn = document.getElementById('downloadDetBtn');
+        dlBtn.href = data.annotated_image_base64;
+        dlBtn.download = `aerosight_${data.filename}`;
+        dlBtn.style.display = 'inline-block';
+
+        const countsBar = document.getElementById('detCountsBar');
+        const entries = Object.entries(data.counts || {}).sort((a, b) => b[1] - a[1]);
+        countsBar.innerHTML = entries.length
+          ? entries.map(([k, v]) => `<span class="count-pill"><span>${k}</span> <strong>&times;${v}</strong></span>`).join('')
+          : `<span class="count-pill"><span>No objects above ${confSlider.value} confidence</span></span>`;
+
+        const detList = document.getElementById('detList');
+        if (data.detections && data.detections.length) {
+          detList.style.display = 'grid';
+          detList.innerHTML = data.detections.slice(0, 36).map((d, idx) => `
+            <div class="detection-row">
+              <span class="detection-row__cls">#${idx + 1} ${d.class}</span>
+              <span class="detection-row__conf">${Math.round(d.confidence * 100)}%</span>
+            </div>
+          `).join('');
+        } else {
+          detList.style.display = 'none';
+        }
+      } catch (err) {
+        const preset = demoState.selectedSample && STATIC_DEMO_PRESETS[demoState.selectedSample];
+        if (preset) {
+          demoState.annotatedUrl = preset.annotated;
+          demoState.detView = 'annotated';
+          updateDetectStageDisplay();
+          document.getElementById('detTotalVal').textContent = String(preset.total_detections);
+          document.getElementById('detLatencyVal').textContent = `${preset.latency_ms}ms`;
+          document.getElementById('detModelVal').textContent = preset.model_name;
+          document.getElementById('detAlertVal').textContent = preset.alert_triggered ? 'Alert Triggered' : 'Normal';
+          document.getElementById('detAlertVal').style.color = preset.alert_triggered ? '#f87171' : '#4ade80';
+          const countsBar = document.getElementById('detCountsBar');
+          countsBar.innerHTML = Object.entries(preset.counts)
+            .map(([k, v]) => `<span class="count-pill"><span>${k}</span> <strong>&times;${v}</strong></span>`)
+            .join('');
+          const detList = document.getElementById('detList');
+          detList.style.display = 'none';
+          errEl.textContent = 'Showing pre-computed YOLO-OBB demo preview (FastAPI backend offline — start run.bat for live custom inference).';
+          errEl.style.display = 'block';
+        } else {
+          errEl.textContent = `${err.message}. Ensure FastAPI backend is running (run.bat or uvicorn main:app --port 8088).`;
+          errEl.style.display = 'block';
+        }
+      } finally {
+        btn.disabled = false;
+        lbl.textContent = 'Run OBB Detection';
+        loadingEl.style.display = 'none';
+      }
+    }
+
+    document.getElementById('runDetectBtn').addEventListener('click', runObbDetection);
+
+    // Model Selection
+    const modelSelect = document.getElementById('modelSelect');
+    modelSelect.addEventListener('change', async () => {
+      const chosen = modelSelect.value;
+      try {
+        const res = await fetch(apiUrl(`/api/models/select?model_name=${encodeURIComponent(chosen)}`), { method: 'POST' });
+        if (res.ok) {
+          const data = await res.json();
+          document.getElementById('modelActiveTag').textContent = data.active_model;
+          document.getElementById('heroEngineStatus').textContent = `Tiled OBB Engine · ${data.active_model}`;
+        }
+      } catch (e) {
+        console.warn(e);
+      }
+    });
+
+    // Bi-Temporal Change Detection
+    document.getElementById('beforeSampleSelect').addEventListener('change', (e) => {
+      demoState.beforeSample = e.target.value;
+      demoState.beforeFile = null;
+      document.getElementById('beforeLabel').textContent = demoState.beforeSample;
+    });
+    document.getElementById('afterSampleSelect').addEventListener('change', (e) => {
+      demoState.afterSample = e.target.value;
+      demoState.afterFile = null;
+      document.getElementById('afterLabel').textContent = demoState.afterSample;
+    });
+    document.getElementById('beforeFileInput').addEventListener('change', (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      demoState.beforeFile = f;
+      demoState.beforeSample = null;
+      document.getElementById('beforeLabel').textContent = f.name;
+    });
+    document.getElementById('afterFileInput').addEventListener('change', (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      demoState.afterFile = f;
+      demoState.afterSample = null;
+      document.getElementById('afterLabel').textContent = f.name;
+    });
+
+    document.querySelectorAll('[data-change-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const [b, a] = btn.dataset.changePreset.split(',');
+        demoState.beforeSample = b;
+        demoState.afterSample = a;
+        demoState.beforeFile = null;
+        demoState.afterFile = null;
+        document.getElementById('beforeSampleSelect').value = b;
+        document.getElementById('afterSampleSelect').value = a;
+        document.getElementById('beforeLabel').textContent = b;
+        document.getElementById('afterLabel').textContent = a;
+        document.getElementById('changeStageImg').src = localSampleFiles.has(a) ? `/demo/${a}` : apiUrl(`/api/samples/${a}`);
+      });
+    });
+
+    function updateChangeView() {
+      document.querySelectorAll('[data-chg-view]').forEach((b) => {
+        b.classList.toggle('is-active', b.dataset.chgView === demoState.changeView);
+      });
+      if (!demoState.changeResult) return;
+      const img = document.getElementById('changeStageImg');
+      if (demoState.changeView === 'comparison') img.src = demoState.changeResult.annotated_comparison_base64;
+      else if (demoState.changeView === 'before') img.src = demoState.changeResult.before_annotated_base64;
+      else img.src = demoState.changeResult.after_annotated_base64;
+    }
+
+    document.querySelectorAll('[data-chg-view]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        demoState.changeView = btn.dataset.chgView;
+        updateChangeView();
+      });
+    });
+
+    async function runChangeDetection() {
+      const errEl = document.getElementById('changeError');
+      const loadingEl = document.getElementById('changeLoading');
+      const btn = document.getElementById('runChangeBtn');
+      const lbl = document.getElementById('runChangeLabel');
+
+      errEl.style.display = 'none';
+      btn.disabled = true;
+      lbl.textContent = 'Comparing T0 vs T1\u2026';
+      loadingEl.style.display = 'flex';
+
+      try {
+        const fd = new FormData();
+        if (demoState.beforeFile) fd.append('before_file', demoState.beforeFile);
+        else fd.append('sample_before', demoState.beforeSample);
+        if (demoState.afterFile) fd.append('after_file', demoState.afterFile);
+        else fd.append('sample_after', demoState.afterSample);
+        fd.append('conf', changeConfSlider.value);
+
+        const res = await fetch(apiUrl('/api/change-detection'), { method: 'POST', body: fd });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({ detail: `HTTP ${res.status}` }));
+          throw new Error(err.detail || 'Change detection failed');
+        }
+        const data = await res.json();
+        demoState.changeResult = data;
+        demoState.changeView = 'comparison';
+        updateChangeView();
+
+        document.getElementById('chgNewVal').textContent = `+${data.summary.new_count}`;
+        document.getElementById('chgMissingVal').textContent = `-${data.summary.missing_count}`;
+        document.getElementById('chgUnchangedVal').textContent = String(data.summary.unchanged_count);
+        document.getElementById('chgLatencyVal').textContent = `${data.latency_ms}ms`;
+
+        const grid = document.getElementById('changeDeltaGrid');
+        const entries = Object.entries(data.class_deltas || {});
+        grid.innerHTML = entries.length
+          ? entries.map(([cls, info]) => {
+              const clsName = info.delta > 0 ? 'delta-badge-pos' : (info.delta < 0 ? 'delta-badge-neg' : 'delta-badge-zero');
+              const sign = info.delta > 0 ? `+${info.delta}` : `${info.delta}`;
+              return `<div class="delta-item"><span>${cls} (${info.before}&rarr;${info.after})</span><span class="${clsName}">${sign}</span></div>`;
+            }).join('')
+          : '<div class="delta-item"><span>No class deltas recorded</span><span class="delta-badge-zero">0</span></div>';
+      } catch (err) {
+        if (!demoState.beforeFile && !demoState.afterFile) {
+          const beforeImg = demoState.beforeSample === 'airport_hangar.jpg' ? '/demo/run_init_airport_hangar.jpg' : `/demo/${demoState.beforeSample}`;
+          const afterImg = demoState.afterSample === 'aircraft_runway.jpg' ? '/demo/run_init_aircraft_runway.jpg' : `/demo/${demoState.afterSample}`;
+          demoState.changeResult = {
+            annotated_comparison_base64: afterImg,
+            before_annotated_base64: beforeImg,
+            after_annotated_base64: afterImg,
+            summary: { new_count: 14, missing_count: 2, unchanged_count: 5 },
+            latency_ms: 468.2,
+          };
+          demoState.changeView = 'comparison';
+          updateChangeView();
+          document.getElementById('chgNewVal').textContent = '+14';
+          document.getElementById('chgMissingVal').textContent = '-2';
+          document.getElementById('chgUnchangedVal').textContent = '5';
+          document.getElementById('chgLatencyVal').textContent = '468.2ms';
+          document.getElementById('changeDeltaGrid').innerHTML = `
+            <div class="delta-item"><span>plane (2&rarr;14)</span><span class="delta-badge-pos">+12</span></div>
+            <div class="delta-item"><span>large-vehicle (0&rarr;2)</span><span class="delta-badge-pos">+2</span></div>
+            <div class="delta-item"><span>small-vehicle (7&rarr;5)</span><span class="delta-badge-neg">-2</span></div>
+          `;
+          errEl.textContent = 'Showing cached bi-temporal demo preview (FastAPI backend offline — start run.bat for live polygon matching).';
+          errEl.style.display = 'block';
+        } else {
+          errEl.textContent = `${err.message}. Ensure FastAPI backend is running.`;
+          errEl.style.display = 'block';
+        }
+      } finally {
+        btn.disabled = false;
+        lbl.textContent = 'Run Change Detection';
+        loadingEl.style.display = 'none';
+      }
+    }
+
+    document.getElementById('runChangeBtn').addEventListener('click', runChangeDetection);
+
+    // Metrics View Switcher & Loader
+    document.querySelectorAll('[data-metric-view]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.metricView;
+        document.querySelectorAll('[data-metric-view]').forEach((b) => b.classList.toggle('is-active', b === btn));
+        document.getElementById('apBarsView').style.display = mode === 'bars' ? 'flex' : 'none';
+        document.getElementById('cmView').style.display = mode === 'cm' ? 'grid' : 'none';
+      });
+    });
+
+    function renderMetricsData(m) {
+      const map50Pct = (m.mAP50 * 100).toFixed(1);
+      const map95Pct = (m.mAP50_95 * 100).toFixed(1);
+      const precPct = (m.precision * 100).toFixed(1);
+      const recPct = (m.recall * 100).toFixed(1);
+
+      document.getElementById('mMap50').textContent = `${map50Pct}%`;
+      document.getElementById('mMap5095').textContent = `${map95Pct}%`;
+      document.getElementById('mPrecision').textContent = `${precPct}%`;
+      document.getElementById('mRecall').textContent = `${recPct}%`;
+      if (m.mAP50 > 0) {
+        document.getElementById('heroMetricsLine').textContent = `${map50Pct}% mAP50 \u00b7 ${m.classes?.length || 15} DOTA classes`;
+        const mapStat = document.querySelector('[data-stat-key="map50"]');
+        const precStat = document.querySelector('[data-stat-key="precision"]');
+        const latStat = document.querySelector('[data-stat-key="latency"]');
+        if (mapStat) mapStat.dataset.target = String(Math.round(m.mAP50 * 100));
+        if (precStat) precStat.dataset.target = String(Math.round(m.precision * 100));
+        if (latStat && m.latency_ms) latStat.dataset.target = String(Math.round(m.latency_ms));
+        lastCountTick = 0;
+        updateCountUps();
+      }
+
+      const apBars = document.getElementById('apBarsView');
+      const perClass = m.per_class_ap || {};
+      const rows = Object.entries(perClass).sort((a, b) => b[1] - a[1]);
+      apBars.innerHTML = rows.length
+        ? rows.map(([cls, ap]) => {
+            const pct = Math.round(ap * 100);
+            return `
+              <div class="ap-row">
+                <span style="color:rgba(255,255,255,0.75);text-transform:capitalize">${cls}</span>
+                <div class="ap-track"><div class="ap-fill" style="width:${pct}%"></div></div>
+                <span style="text-align:right;font-variant-numeric:tabular-nums;color:var(--accent-from)">${pct}%</span>
+              </div>
+            `;
+          }).join('')
+        : '<div class="theater-empty">No per-class AP metrics loaded.</div>';
+    }
+
+    renderMetricsData(STATIC_METRICS_FALLBACK);
+
+    async function loadMetricsAndTelemetry() {
+      try {
+        const [mRes, hRes, aRes] = await Promise.all([
+          fetch(apiUrl('/api/metrics')),
+          fetch(apiUrl('/api/history?limit=12')),
+          fetch(apiUrl('/api/alerts?limit=10'))
+        ]);
+
+        if (mRes.ok) {
+          const m = await mRes.json();
+          renderMetricsData(m);
+        }
+
+        if (hRes.ok) {
+          const h = await hRes.json();
+          const feed = document.getElementById('historyFeed');
+          const runs = h.runs || [];
+          feed.innerHTML = runs.length
+            ? runs.map((r) => `
+                <button type="button" class="history-item" data-run-img="${apiUrl(r.annotated_image_path || '')}" data-run-file="${r.filename}" data-run-det="${r.total_detections}" data-run-lat="${r.latency_ms}">
+                  <div>
+                    <div style="font-weight:600">${r.filename}</div>
+                    <div style="font-size:0.72rem;color:var(--muted)">${r.model_name} &middot; ${r.latency_ms}ms</div>
+                  </div>
+                  <div style="text-align:right">
+                    <div style="font-weight:600;color:var(--accent)">${r.total_detections} objs</div>
+                    <div style="font-size:0.7rem;color:var(--muted)">${r.status}</div>
+                  </div>
+                </button>
+              `).join('')
+            : '<div style="font-size:0.8rem;color:var(--muted)">No logged runs yet.</div>';
+
+          feed.querySelectorAll('[data-run-img]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const imgUrl = btn.dataset.runImg;
+              if (!imgUrl) return;
+              demoState.annotatedUrl = imgUrl;
+              demoState.detView = 'annotated';
+              document.getElementById('detTotalVal').textContent = btn.dataset.runDet;
+              document.getElementById('detLatencyVal').textContent = `${btn.dataset.runLat}ms`;
+              document.getElementById('selectedSceneLabel').textContent = btn.dataset.runFile;
+              updateDetectStageDisplay();
+              switchDemoTab('detect');
+            });
+          });
+        }
+
+        if (aRes.ok) {
+          const alerts = await aRes.json();
+          const aFeed = document.getElementById('alertsFeed');
+          aFeed.innerHTML = alerts.length
+            ? alerts.map((a) => `
+                <div class="history-item" style="cursor:default">
+                  <div>
+                    <div style="font-weight:600">${a.title}</div>
+                    <div style="font-size:0.72rem;color:var(--muted)">${a.message}</div>
+                  </div>
+                  <span style="font-size:0.7rem;font-weight:600;color:var(--accent)">${a.severity}</span>
+                </div>
+              `).join('')
+            : '<div style="font-size:0.8rem;color:var(--muted)">No active alerts.</div>';
+        }
+      } catch (e) {
+        console.warn('Telemetry fetch error:', e);
+      }
+    }
+
+    document.getElementById('refreshTelemetryBtn').addEventListener('click', loadMetricsAndTelemetry);
+
+    // Portfolio Cards -> Jump to Live Demo & Execute
+    document.querySelectorAll('[data-load-demo]').forEach((card) => {
+      card.addEventListener('click', () => {
+        const [mode, arg] = card.dataset.loadDemo.split(':');
+        scrollToId('demo');
+        if (mode === 'detect') {
+          switchDemoTab('detect');
+          demoState.selectedSample = arg;
+          demoState.selectedFile = null;
+          demoState.originalPreviewUrl = localSampleFiles.has(arg) ? `/demo/${arg}` : apiUrl(`/api/samples/${arg}`);
+          document.getElementById('selectedSceneLabel').textContent = arg;
+          document.querySelectorAll('.sample-thumb').forEach((t) => {
+            t.classList.toggle('is-selected', t.querySelector('.sample-thumb__name')?.textContent === arg.replace('.jpg', ''));
+          });
+          runObbDetection();
+        } else if (mode === 'change') {
+          const [b, a] = arg.split(',');
+          switchDemoTab('change');
+          demoState.beforeSample = b;
+          demoState.afterSample = a;
+          demoState.beforeFile = null;
+          demoState.afterFile = null;
+          document.getElementById('beforeSampleSelect').value = b;
+          document.getElementById('afterSampleSelect').value = a;
+          document.getElementById('beforeLabel').textContent = b;
+          document.getElementById('afterLabel').textContent = a;
+          runChangeDetection();
+        }
+      });
+    });
+
+    /* ============================================================
+       INITIAL BACKEND HYDRATION
+       ============================================================ */
+    async function hydrateBackend() {
+      const dot = document.getElementById('apiStatusDot');
+      const txt = document.getElementById('apiStatusText');
+      try {
+        const [healthRes, samplesRes, modelsRes] = await Promise.all([
+          fetch(apiUrl('/api/health')),
+          fetch(apiUrl('/api/samples')),
+          fetch(apiUrl('/api/models'))
+        ]);
+
+        if (healthRes.ok) {
+          const h = await healthRes.json();
+          dot.className = 'status-dot is-online';
+          const dev = h.device === 0 ? 'CUDA GPU' : String(h.device).toUpperCase();
+          txt.textContent = `FastAPI Online \u00b7 ${h.model} \u00b7 ${dev}`;
+          document.getElementById('heroEngineStatus').textContent = `Tiled OBB Engine \u00b7 ${h.model} (${dev})`;
+          document.getElementById('modelActiveTag').textContent = h.model;
+          document.getElementById('detModelVal').textContent = h.model;
+        } else {
+          throw new Error('Backend unreachable');
+        }
+
+        if (samplesRes.ok) {
+          const list = await samplesRes.json();
+          if (Array.isArray(list) && list.length) {
+            const valOnly = list.filter((s) => /^P\d+\.jpg$/i.test(s.filename)).sort((a, b) => a.filename.localeCompare(b.filename));
+            renderSamples(valOnly.length >= 6 ? valOnly : list);
+          }
+        }
+
+        if (modelsRes.ok) {
+          const mData = await modelsRes.json();
+          if (Array.isArray(mData.models) && mData.models.length) {
+            modelSelect.innerHTML = mData.models.map((m) => `
+              <option value="${m.name}" ${m.is_active ? 'selected' : ''}>${m.name} (${m.type}, ${m.size_mb} MB)</option>
+            `).join('');
+          }
+        }
+
+        loadMetricsAndTelemetry();
+      } catch (err) {
+        dot.className = 'status-dot is-offline';
+        txt.textContent = 'Static Demo Mode \u2014 Start run.bat for live YOLO-OBB inference';
+      }
+    }
+    hydrateBackend();
+  </script>
+</body>
 </html>

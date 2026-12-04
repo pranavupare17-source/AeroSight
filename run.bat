@@ -28,9 +28,9 @@ if %errorlevel% neq 0 (
 )
 
 :: Start Backend server in background
-echo [*] Starting FastAPI Backend on http://127.0.0.1:8000 ...
+echo [*] Starting FastAPI Backend on http://127.0.0.1:8088 ...
 cd /d "%~dp0backend"
-start "AeroSight Backend (FastAPI)" /min cmd /k ""!PYTHON_CMD!" -m uvicorn main:app --host 127.0.0.1 --port 8000"
+start "AeroSight Backend (FastAPI)" /min cmd /k ""!PYTHON_CMD!" -m uvicorn main:app --host 127.0.0.1 --port 8088"
 
 :: Start Frontend server
 echo [*] Starting Frontend UI on http://127.0.0.1:5173 ...
@@ -41,7 +41,7 @@ echo.
 echo =====================================================================
 echo  AeroSight System is Launching!
 echo  - Frontend Dashboard: http://localhost:5173
-echo  - Backend API & Docs: http://localhost:8000/docs
+echo  - Backend API & Docs: http://localhost:8088/docs
 echo =====================================================================
 echo.
 pause
