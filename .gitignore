@@ -1,4 +1,4 @@
-﻿# Datasets
+# Datasets
 DOTAv1.zip
 DOTAv1/
 DOTAv1_smoke/
@@ -30,4 +30,5 @@ frontend/build/
 *.db
 ml/runs/
 backend/static/metrics/
+backend/static/runs/run_[0-9]*
 PROJECT_GUIDE.md
